@@ -30,7 +30,7 @@
     "matches": "tsx scripts/bot-matches.ts",
     "balance": "tsx scripts/balance.ts",
     "smoke": "node scripts/smoke.mjs",
-    "sequences": "node scripts/sequences.mjs",
+    "sequences": "tsx scripts/sequences.mjs",
     "perf": "node scripts/perf.mjs"
   }
 }

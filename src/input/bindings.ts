@@ -24,7 +24,7 @@ export const DEFAULT_KEY_BINDINGS: BindingTable<string> = {
     moveBack: ['KeyS'],
     moveLeft: ['KeyA'],
     moveRight: ['KeyD'],
-    walk: [],
+    walk: ['Backquote'], // hold; the stick walks on a pad
     sprint: ['ShiftLeft', 'ShiftRight'],
     jump: ['Space'],
     crouch: ['KeyC'], // Ctrl is optional: add it as a second binding

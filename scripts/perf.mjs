@@ -1,0 +1,69 @@
+/**
+ * Frame and simulation timings in the browser for identical seeded matches at
+ * each population step. Headless Chromium renders in software, so frame times
+ * measure this machine's CPU, not a GPU; simulation and bot times are real CPU
+ * costs.
+ *
+ *   npm run perf                       16, 32, 64 and 100 at 1920x1080, low quality
+ *   npm run perf -- --width 1280 --height 720 --quality medium --seconds 30
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpus } from 'node:os';
+import { join } from 'node:path';
+import { ARTIFACTS, clickButton, openGame, sleep, snapshot, startServer, until } from './lib/harness.mjs';
+
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : fallback;
+};
+const width = Number(arg('width', 1920));
+const height = Number(arg('height', 1080));
+const quality = arg('quality', 'low');
+const seconds = Number(arg('seconds', 30));
+const seed = Number(arg('seed', 4242));
+const populations = String(arg('populations', '16,32,64,100')).split(',').map(Number);
+
+const server = await startServer();
+const rows = [];
+try {
+  for (const population of populations) {
+    const game = await openGame(server.url, { width, height, settings: { quality, population, showPerf: true }, query: `?seed=${seed}` });
+    const { page } = game;
+    const version = game.browser.version();
+    await clickButton(page, 'Play');
+    await until(page, (s) => s.state === 'playing', { label: 'match' });
+    // Frame times after the island view has settled.
+    await sleep(seconds * 1000);
+    const s = await snapshot(page);
+    rows.push({
+      population,
+      simSeconds: Number(s.time.toFixed(1)),
+      alive: s.alive,
+      medianFrameMs: Number(s.perf.frameMs.toFixed(1)),
+      p95FrameMs: Number(s.perf.frameP95.toFixed(1)),
+      simMsPerTick: Number(s.perf.simMs.toFixed(2)),
+      botMsPerTick: Number(s.perf.botMs.toFixed(2)),
+      pathQueriesPerSecond: s.perf.pathQueries,
+      drawCalls: s.perf.render.drawCalls,
+      triangles: s.perf.render.triangles,
+      errors: game.errors.length,
+      browser: `headless Chromium ${version}`,
+    });
+    console.log(rows.at(-1));
+    await game.close();
+  }
+} finally {
+  server.stop();
+}
+
+const report = {
+  environment: `${cpus()[0]?.model ?? 'unknown CPU'} x${cpus().length}, headless Chromium, software WebGL (SwiftShader)`,
+  resolution: `${width}x${height}`,
+  quality,
+  seed,
+  wallSeconds: seconds,
+  rows,
+};
+mkdirSync(ARTIFACTS, { recursive: true });
+writeFileSync(join(ARTIFACTS, 'perf-browser.json'), JSON.stringify(report, null, 2));
+console.table(rows);
