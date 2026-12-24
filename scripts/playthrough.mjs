@@ -191,7 +191,7 @@ async function fellMast(d, sim, view) {
 }
 
 /** After elimination: watch a survivor. A player still standing walks up to the others. */
-async function finishOrSpectate(page, d, sim) {
+async function finishOrSpectate(page, d, sim, ruleset) {
   // Software rendering runs the match in slow motion, so the fight is brought to the player.
   const deadline = Date.now() + 300_000;
   let now = await d.state();
@@ -204,6 +204,7 @@ async function finishOrSpectate(page, d, sim) {
   const s = await until(page, (x) => x.state === 'results' || x.state === 'spectating', { timeout: 30_000, every: 500, label: 'elimination or victory' }).catch(() => null);
   if (!s) return 'still alive';
   if (s.state === 'results') {
+    await screenshot(page, `${ruleset}-results`, 'playthrough');
     const watch = page.locator('button:visible', { hasText: 'Spectate' }).first();
     if ((await watch.count()) === 0) return 'match finished';
     await watch.click();
@@ -220,7 +221,10 @@ async function finishOrSpectate(page, d, sim) {
     await d.press('KeyD');
     const after = await until(page, (x) => x.viewedId !== from.viewedId, { timeout: 15_000, label: 'next contestant' }).catch(() => null);
     if (!after) break;
-    if (alive(after, from.viewedId)) return 'spectated';
+    if (alive(after, from.viewedId)) {
+      await screenshot(page, `${ruleset}-spectating`, 'playthrough');
+      return 'spectated';
+    }
   }
   return 'spectating, but cannot switch contestant';
 }
@@ -295,7 +299,7 @@ for (const ruleset of rulesets) {
       if (!report.mastFelled) report.problems.push('the mast was not brought down');
       if (!report.damageDealt) report.problems.push('no damage was dealt');
     }
-    report.end = await finishOrSpectate(page, d, match.sim);
+    report.end = await finishOrSpectate(page, d, match.sim, ruleset);
     if (report.end !== 'spectated') report.problems.push(`spectating was not shown: ${report.end}`);
     for (let i = 0; i < 2; i++) {
       report.problems.push(...(await restart(page, d)).map((p) => `restart ${i + 1}: ${p}`));
