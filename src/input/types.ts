@@ -98,8 +98,8 @@ export interface InputSystem {
   hasPointerLock(): boolean;
   applySettings(s: Settings): void;
   listBindings(device: 'kbm' | 'gamepad', context: BindingContext): BindingRow[];
-  /** Waits for the next physical press and binds it; reports conflicting actions. */
-  capture(device: 'kbm' | 'gamepad', context: BindingContext, action: InputAction, done: (result: { ok: boolean; conflict?: string }) => void): void;
+  /** Waits for the next physical press and binds it (or adds it with `append`); reports conflicting actions. */
+  capture(device: 'kbm' | 'gamepad', context: BindingContext, action: InputAction, done: (result: { ok: boolean; conflict?: string }) => void, options?: { append?: boolean }): void;
   cancelCapture(): void;
   resetBinding(device: 'kbm' | 'gamepad', context: BindingContext, action: InputAction): void;
   resetBindings(device?: 'kbm' | 'gamepad'): void;

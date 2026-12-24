@@ -500,36 +500,87 @@ export function defaultCodes(device: BindDevice, layout: ControllerLayout, key: 
 const overridesOf = (settings: Settings, device: BindDevice): Record<string, ReadonlyArray<string | number>> =>
   device === 'kbm' ? settings.keyBindings : settings.padBindings;
 
-/** Stored key -> control codes actually in force. */
-export function effectiveBindings(settings: Settings, device: BindDevice): Map<string, string[]> {
+/** The stored overrides that can be honoured at all, in table order. */
+function storedChoices(settings: Settings, device: BindDevice): Map<string, string[]> {
   const overrides = overridesOf(settings, device);
   const out = new Map<string, string[]>();
-  const custom: string[] = [];
   for (const key of ALL_KEYS) {
     const raw = isRemappable(device, key) ? overrides[key] : undefined;
-    if (raw) {
-      const codes = [...new Set(raw.map(String))].filter((c) => !reservedReason(device, c));
-      if (codes.length || !REQUIRED.has(key)) {
-        out.set(key, codes);
-        custom.push(key);
-        continue;
+    if (!raw) continue;
+    const codes = [...new Set(raw.map(String))].filter((c) => !reservedReason(device, c));
+    if (codes.length || !REQUIRED.has(key)) out.set(key, codes);
+  }
+  return out;
+}
+
+/** Stored key -> control codes actually in force. */
+export function effectiveBindings(settings: Settings, device: BindDevice): Map<string, string[]> {
+  const choices = storedChoices(settings, device);
+  const defaults = (key: string) => defaultCodes(device, settings.controllerLayout, key);
+  for (;;) {
+    const table = new Map(ALL_KEYS.map((key) => [key, defaults(key)]));
+    const ignored = layOver(table, device, choices, defaults);
+    if (ignored === null || !choices.delete(ignored)) return table;
+  }
+}
+
+/**
+ * Writes the player's choices over a layout's defaults. An action that loses
+ * its default to a choice made under the other layout takes a control the
+ * choice left free. Returns a choice to ignore in this layout because it would
+ * leave some action with nothing, or null.
+ */
+function layOver(
+  table: Map<string, string[]>,
+  device: BindDevice,
+  choices: ReadonlyMap<string, string[]>,
+  defaults: (key: string) => string[],
+): string | null {
+  const custom = [...choices.keys()].filter((key) => defaults(key).length);
+  for (const key of custom) table.set(key, [...choices.get(key)!]);
+  // A choice takes its control from anything that would now clash. Defaults
+  // give way first, so another layout's cannot split a tap-and-hold pair.
+  for (const key of custom) {
+    for (const code of table.get(key)!) {
+      for (const other of conflictsFor(table, device, key, code)) {
+        if (!choices.has(other) && isRemappable(device, other)) table.set(other, table.get(other)!.filter((c) => c !== code));
       }
     }
-    out.set(key, defaultCodes(device, settings.controllerLayout, key));
   }
-  // A player's own choice takes its control from anything that would now clash
-  // (another layout's default, or an inconsistent file): earlier entries win.
+  // Choices that contradict each other (an inconsistent file): earlier entries win.
   custom.forEach((key, index) => {
-    for (const code of [...out.get(key)!]) {
-      for (const other of conflictsFor(out, device, key, code)) {
+    for (const code of [...table.get(key)!]) {
+      for (const other of conflictsFor(table, device, key, code)) {
         const otherRank = custom.indexOf(other);
         const loser = !isRemappable(device, other) || (otherRank >= 0 && otherRank < index) ? key : other;
-        out.set(loser, out.get(loser)!.filter((c) => c !== code));
+        table.set(loser, table.get(loser)!.filter((c) => c !== code));
         if (loser === key) break;
       }
     }
   });
-  return out;
+  for (const key of ALL_KEYS) {
+    if (choices.has(key) || table.get(key)!.length || !defaults(key).length) continue;
+    const free = (code: string) => conflictsFor(table, device, key, code).length === 0;
+    // What an action no longer uses of its own default.
+    const vacated = (k: string) => defaults(k).filter((c) => !table.get(k)!.includes(c));
+    const rivals = [...new Set(defaults(key).flatMap((c) => conflictsFor(table, device, key, c)))];
+    const handedOver = rivals.flatMap(vacated);
+    // Its own control if that is free after all, else the one a rebind would have handed it.
+    let spare = [...defaults(key), ...handedOver].find(free);
+    // Failing that, any control the player's choices vacated.
+    spare ??= custom.flatMap(vacated).find(free);
+    if (spare !== undefined) table.set(key, [spare]);
+    else {
+      // Set aside whatever of the player's sits on the handed-over control, or failing that the rival.
+      const inTheWay = handedOver.flatMap((c) => conflictsFor(table, device, key, c));
+      return [...inTheWay, ...rivals, ...custom].find((k) => choices.has(k)) ?? null;
+    }
+  }
+  // Choices for actions this layout gives no control only get what nobody needs.
+  for (const [key, codes] of choices) {
+    if (!defaults(key).length) table.set(key, codes.filter((c) => conflictsFor(table, device, key, c).length === 0));
+  }
+  return null;
 }
 
 /** Bindings that cannot share `code` with `key` in some context where `key` is live. */
@@ -545,18 +596,48 @@ export function conflictsFor(bindings: ReadonlyMap<string, readonly string[]>, d
   return [...found];
 }
 
-const clashes = (device: BindDevice, a: string, b: string): boolean =>
-  !canShare(a, b) && INPUT_CONTEXTS.some((ctx) => liveKeys(ctx, device).includes(a) && liveKeys(ctx, device).includes(b));
+const sameCodes = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((c) => b.includes(c));
 
-function storeBinding(settings: Settings, device: BindDevice, key: string, codes: readonly string[]): void {
-  const defaults = defaultCodes(device, settings.controllerLayout, key);
-  const isDefault = codes.length === defaults.length && codes.every((c) => defaults.includes(c));
-  // Mutate in place: other holders of the settings object see the change.
-  if (device === 'kbm') {
-    if (isDefault) delete settings.keyBindings[key];
-    else settings.keyBindings[key] = [...codes];
-  } else if (isDefault) delete settings.padBindings[key];
-  else settings.padBindings[key] = codes.map(Number);
+/** Rewrites the stored overrides to say what `table` says under the current layout. */
+function storeBindings(settings: Settings, device: BindDevice, table: ReadonlyMap<string, readonly string[]>): void {
+  for (const [key, codes] of table) {
+    const isDefault = !codes.length || sameCodes(codes, defaultCodes(device, settings.controllerLayout, key));
+    // Mutate in place: other holders of the settings object see the change.
+    if (device === 'kbm') {
+      if (isDefault) delete settings.keyBindings[key];
+      else settings.keyBindings[key] = [...codes];
+    } else if (isDefault) delete settings.padBindings[key];
+    else settings.padBindings[key] = codes.map(Number);
+  }
+}
+
+/**
+ * Gives `key` the controls `next`. Whatever clashes hands those over and takes
+ * whichever of `freed` fit. Returns what each of them held before.
+ */
+function swap(
+  table: Map<string, string[]>,
+  device: BindDevice,
+  key: string,
+  next: string[],
+  freed: readonly string[],
+  movable: (other: string) => boolean = () => true,
+): Map<string, string[]> {
+  table.set(key, next);
+  const taken = new Map<string, string[]>();
+  for (const code of next) {
+    for (const other of conflictsFor(table, device, key, code).filter(movable)) taken.set(other, [...(taken.get(other) ?? []), code]);
+  }
+  const before = new Map<string, string[]>();
+  for (const [other, codes] of taken) {
+    before.set(other, table.get(other)!);
+    let left = table.get(other)!.filter((c) => !codes.includes(c));
+    table.set(other, left);
+    for (const spare of freed) {
+      if (!left.includes(spare) && conflictsFor(table, device, other, spare).length === 0) table.set(other, (left = [...left, spare]));
+    }
+  }
+  return before;
 }
 
 export interface RemapResult {
@@ -581,46 +662,45 @@ export function remapBinding(settings: Settings, device: BindDevice, context: Bi
   const fixed = clashing.find((k) => !isRemappable(device, k));
   if (fixed) return { ok: false, conflict: keyLabel(fixed) };
 
-  const freed = current.filter((c) => !next.includes(c));
-  const trial = new Map(bindings).set(key, next);
-  for (const other of clashing) {
-    let codes = trial.get(other)!.filter((c) => c !== code);
-    trial.set(other, codes);
-    for (const spare of freed) {
-      if (!codes.includes(spare) && conflictsFor(trial, device, other, spare).length === 0) {
-        codes = [...codes, spare];
-        trial.set(other, codes);
-      }
-    }
-    if (codes.length === 0) return { ok: false, conflict: keyLabel(other) };
-  }
-  for (const k of [key, ...clashing]) storeBinding(settings, device, k, trial.get(k)!);
+  const moved = swap(bindings, device, key, next, current.filter((c) => !next.includes(c)));
+  const stranded = [...moved.keys()].find((k) => !bindings.get(k)!.length);
+  if (stranded) return { ok: false, conflict: keyLabel(stranded) };
+  storeBindings(settings, device, bindings);
   return clashing.length ? { ok: true, conflict: [...new Set(clashing.map(keyLabel))].join(', ') } : { ok: true };
 }
 
-/** Restores one action's default, taking it back from whoever it was swapped with. */
+/**
+ * Restores one action's default. Whatever was swapped onto it takes the
+ * controls given up, and returns to its own default when none of them fit.
+ */
 export function resetBinding(settings: Settings, device: BindDevice, context: BindingContext, action: InputAction): void {
   const key = bindingKey(context, action);
   if (!isRemappable(device, key)) return;
-  const overrides = overridesOf(settings, device);
-  const previous = effectiveBindings(settings, device).get(key) ?? [];
-  delete overrides[key];
-  const defaults = defaultCodes(device, settings.controllerLayout, key);
-  for (const other of Object.keys(overrides)) {
-    const held = (overrides[other] ?? []).map(String);
-    const taken = held.filter((c) => defaults.includes(c) && clashes(device, key, other));
-    if (taken.length === 0) continue;
-    let codes = held.filter((c) => !taken.includes(c));
-    const trial = effectiveBindings(settings, device).set(key, defaults).set(other, codes);
-    for (const spare of previous) {
-      if (!defaults.includes(spare) && !codes.includes(spare) && conflictsFor(trial, device, other, spare).length === 0) {
-        codes = [...codes, spare];
-        trial.set(other, codes);
-      }
-    }
-    if (codes.length) storeBinding(settings, device, other, codes);
-    else delete overrides[other];
+  const defaults = (k: string) => defaultCodes(device, settings.controllerLayout, k);
+  // Work on what is saved, not on what the current layout makes of it.
+  const choices = storedChoices(settings, device);
+  const table = new Map(ALL_KEYS.map((k) => [k, choices.get(k) ?? defaults(k)]));
+  // Defaults never clash with one another, so only moved actions give way.
+  const moved = (k: string) => !sameCodes(table.get(k)!, defaults(k));
+  const restore = (k: string, held: readonly string[]): void => {
+    const home = defaults(k);
+    const freed = held.filter((c) => !home.includes(c));
+    for (const [other, before] of swap(table, device, k, home, freed, moved)) if (!table.get(other)!.length) restore(other, before);
+  };
+  const start = new Map(table);
+  restore(key, effectiveBindings(settings, device).get(key)!);
+  // Whatever else the swap carried off goes home once that is free: an action
+  // this reset left with part of its default, or one that differs from it only
+  // in controls which have now moved again.
+  const givenUp = new Set([...start].flatMap(([k, codes]) => codes.filter((c) => !table.get(k)!.includes(c))));
+  for (const k of ALL_KEYS) {
+    const home = defaults(k);
+    const codes = table.get(k)!;
+    const trimmed = codes !== start.get(k) && codes.every((c) => home.includes(c));
+    const carried = [...home, ...codes].every((c) => (home.includes(c) && codes.includes(c)) || givenUp.has(c));
+    if ((trimmed || carried) && home.every((c) => conflictsFor(table, device, k, c).length === 0)) table.set(k, home);
   }
+  storeBindings(settings, device, table);
 }
 
 export function resetBindings(settings: Settings, device?: BindDevice): void {

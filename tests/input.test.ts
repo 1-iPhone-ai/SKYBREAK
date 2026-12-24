@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, loadSettings, SETTINGS_KEY, type Settings } from '../src/app/settings';
 import { radialDeadzone, triggerPressed } from '../src/input/analog';
-import { BINDING_CONTEXTS, conflictsFor, effectiveBindings, listBindings, liveKeys, INPUT_CONTEXTS } from '../src/input/bindings';
+import {
+  ALL_KEYS,
+  BINDING_CONTEXTS,
+  canShare,
+  conflictsFor,
+  DEFAULT_KEY_BINDINGS,
+  defaultCodes,
+  effectiveBindings,
+  INPUT_CONTEXTS,
+  listBindings,
+  liveKeys,
+  remapBinding,
+  resetBinding,
+  splitKey,
+} from '../src/input/bindings';
 import { createInputSystem, type SkybreakInput } from '../src/input/input';
 import type { InputContext, InputFrameInfo } from '../src/input/types';
 import { BTN, DUALSENSE, FakeDocument, FakeTarget, makePad, XBOX, type FakePad } from './inputFakes';
@@ -1026,6 +1040,92 @@ describe('bindings', () => {
     rig.button(BTN.r3, true);
     const cmd = rig.tick();
     expect([cmd.jumpPressed, cmd.crouchPressed]).toEqual([true, false]);
+  });
+
+  /** Every binding the player can make from the defaults of each preset. */
+  function* singleRebinds() {
+    const padCodes = Array.from({ length: 16 }, (_, i) => String(i));
+    const keyCodes = [...new Set([...Object.values(DEFAULT_KEY_BINDINGS).flatMap((map) => Object.values(map).flat()), 'KeyK', 'Mouse3'])];
+    for (const [device, controllerLayout] of [['kbm', 'default'], ['gamepad', 'default'], ['gamepad', 'alternate']] as const) {
+      for (const key of ALL_KEYS) {
+        for (const code of device === 'kbm' ? keyCodes : padCodes) {
+          for (const append of [false, true]) {
+            const settings: Settings = { ...defaultSettings(), controllerLayout };
+            if (!remapBinding(settings, device, ...splitKey(key), code, append).ok) continue;
+            yield { settings, device, key, append, label: `${controllerLayout} ${device} ${key} ${append ? '+' : '='} ${code}` };
+          }
+        }
+      }
+    }
+  }
+
+  /** Actions the preset gives a control that currently have none. */
+  const unbound = (settings: Settings, device: 'kbm' | 'gamepad') => {
+    const bindings = effectiveBindings(settings, device);
+    return ALL_KEYS.filter((key) => defaultCodes(device, settings.controllerLayout, key).length && !bindings.get(key)!.length);
+  };
+
+  it('leaves nothing unbound, and undoes the whole swap, when any row it moved is reset', () => {
+    for (const { settings, device, key, label } of singleRebinds()) {
+      const fresh = effectiveBindings({ ...defaultSettings(), controllerLayout: settings.controllerLayout }, device);
+      const bound = effectiveBindings(settings, device);
+      for (const row of ALL_KEYS) {
+        if (row !== key && String(bound.get(row)) === String(fresh.get(row))) continue;
+        const copy = structuredClone(settings);
+        resetBinding(copy, device, ...splitKey(row));
+        const after = effectiveBindings(copy, device);
+        expect(after.get(row), `${label}, reset ${row}`).toEqual(fresh.get(row));
+        expect(unbound(copy, device), `${label}, reset ${row}`).toEqual([]);
+        // A row that may share a control with the rebound one can leave that where it is.
+        if (row === key || !canShare(key, row)) expect(after, `${label}, reset ${row}`).toEqual(fresh);
+      }
+    }
+  });
+
+  it('leaves no action unbound when the preset changes under a custom binding', () => {
+    for (const { settings, device, key, append, label } of singleRebinds()) {
+      if (device === 'kbm') continue;
+      const other: Settings = { ...settings, controllerLayout: settings.controllerLayout === 'default' ? 'alternate' : 'default' };
+      expect(unbound(other, device), label).toEqual([]);
+      const bindings = effectiveBindings(other, device);
+      for (const ctx of INPUT_CONTEXTS) {
+        for (const live of liveKeys(ctx, device)) {
+          for (const code of bindings.get(live)!) expect(conflictsFor(bindings, device, live, code), `${label}: ${live} ${code}`).toEqual([]);
+        }
+      }
+      // Jump and slide keep the player's button in either preset.
+      if (!append && (key === 'combat.jump' || key === 'combat.crouch')) {
+        expect(bindings.get(key), label).toEqual(effectiveBindings(settings, device).get(key));
+      }
+    }
+  });
+
+  it('keeps jump on a rear paddle across presets and moves what it displaces', () => {
+    const rig = new Rig();
+    rig.connect();
+    expect(rig.input.bind('gamepad', 'combat', 'jump', String(BTN.r1)).ok).toBe(true);
+    rig.settings.controllerLayout = 'alternate';
+    rig.input.applySettings(rig.settings);
+    expect(codes(rig, 'gamepad', 'jump')).toEqual([String(BTN.r1)]);
+    expect(codes(rig, 'gamepad', 'nextSlot', 'build')).toEqual([String(BTN.cross)]);
+
+    rig.to('build');
+    rig.button(BTN.cross, true);
+    expect(rig.tick().selectPiece).toBe('floor');
+    rig.button(BTN.cross, false);
+    rig.button(BTN.r1, true);
+    const cmd = rig.tick();
+    expect([cmd.jumpPressed, cmd.selectPiece]).toEqual([true, null]);
+    rig.button(BTN.r1, false);
+
+    // A binding made here still holds after going back and forth.
+    expect(rig.input.bind('gamepad', 'build', 'rotate', String(BTN.cross)).ok).toBe(true);
+    for (const controllerLayout of ['default', 'alternate'] as const) {
+      rig.settings.controllerLayout = controllerLayout;
+      expect(codes(rig, 'gamepad', 'rotate', 'build'), controllerLayout).toEqual([String(BTN.cross)]);
+      expect(codes(rig, 'gamepad', 'jump'), controllerLayout).toEqual([String(BTN.r1)]);
+      expect(unbound(rig.settings, 'gamepad'), controllerLayout).toEqual([]);
+    }
   });
 
   it('adds Ctrl beside C only when asked', () => {
