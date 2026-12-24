@@ -210,7 +210,10 @@ class Engine implements SkybreakAudio {
       const stop = loopStopFor(e);
       if (stop !== null) this.stopLoop(stop);
       if (!playable) continue;
-      for (const c of cuesForEvent(e, listener, victims)) this.play(c, listener, sim);
+      // A round that dives under the water is heard striking the surface, not the bed.
+      const heard: GameEvent =
+        sim && e.type === 'impact' && e.pos.y < sim.world.waterLevel ? { ...e, surface: 'water', pos: { ...e.pos, y: sim.world.waterLevel } } : e;
+      for (const c of cuesForEvent(heard, listener, victims)) this.play(c, listener, sim);
     }
     if (sim) this.syncLoops(listener, sim);
     if (playable) this.track(listener, sim);
