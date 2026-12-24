@@ -83,8 +83,6 @@ export const DEFAULT_KEY_BINDINGS: BindingTable<string> = {
     moveItem: ['Space'],
     splitStack: ['KeyV'],
     dropItem: ['KeyX'],
-    uiTabPrev: ['KeyQ'],
-    uiTabNext: ['KeyE'],
     uiBack: ['Escape'],
   },
   menu: {
@@ -193,8 +191,6 @@ export const DEFAULT_PAD_BINDINGS: BindingTable<number> = {
     moveItem: [B.cross],
     splitStack: [B.triangle],
     dropItem: [B.square],
-    uiTabPrev: [B.l1],
-    uiTabNext: [B.r1],
     uiBack: [B.circle],
   },
   menu: {
@@ -269,7 +265,7 @@ export const CONTEXT_ACTIONS: Readonly<Record<BindingContext, readonly InputActi
   combat: [...MOVE, 'aim', 'fire', 'reload', 'interact', 'swapShoulder', 'nextSlot', 'prevSlot', ...SLOTS, 'melee', 'buildToggle', 'edit', 'map', 'inventory', 'waypoint', 'pause'],
   build: [...MOVE, 'wall', 'floor', 'ramp', 'roof', 'place', 'rotate', 'repair', 'dismantle', 'edit', 'buildToggle', 'prevSlot', 'nextSlot', 'swapShoulder', 'interact', ...SLOTS, 'map', 'inventory', 'waypoint', 'pause'],
   edit: [...MOVE, 'editSelect', 'editConfirm', 'editReset', 'editCancel', 'swapShoulder', 'pause'],
-  inventory: ['uiUp', 'uiDown', 'uiLeft', 'uiRight', 'uiAccept', 'moveItem', 'splitStack', 'dropItem', 'uiTabPrev', 'uiTabNext', 'uiBack', 'inventory', 'map', ...DIRECTIONS, 'sprint', 'pause'],
+  inventory: ['uiUp', 'uiDown', 'uiLeft', 'uiRight', 'uiAccept', 'moveItem', 'splitStack', 'dropItem', 'uiBack', 'inventory', 'map', ...DIRECTIONS, 'sprint', 'pause'],
   menu: [...UI_NAV, 'waypoint', 'spectatePrev', 'spectateNext', 'restart', 'perfPanel', 'botDebug', 'pause'],
 };
 

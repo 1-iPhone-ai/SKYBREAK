@@ -17,6 +17,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import type { DecorDef, MapData } from '../../map/types';
+import { MOVEMENT } from '../../sim/tuning';
 import { World } from '../../sim/world/world';
 import { GeoBuilder } from '../geo/builder';
 import { colliderMatrix } from '../geo/solids';
@@ -28,6 +29,8 @@ import { WIND, shared } from '../uniforms';
 import { ClothBuilder } from './cloth';
 
 const CHUNK = 160;
+/** Sign boards are not solid, so they hang clear of a standing head. */
+const SIGN_CLEARANCE = MOVEMENT.standHeight + 0.3;
 
 interface Rotor {
   pos: Vector3;
@@ -134,7 +137,7 @@ export class StaticWorld {
         case 'sign': {
           const w = 2.3 * d.scale;
           const h = 0.72 * d.scale;
-          const cy = 1.55 * d.scale;
+          const cy = Math.max(1.55 * d.scale, SIGN_CLEARANCE + h / 2 + 0.05);
           b.with(at, () => {
             for (const sx of [-1, 1]) b.box(sx * (w / 2 - 0.1), (cy + h / 2) / 2, 0, 0.06, (cy + h / 2) / 2, 0.06, { color: PALETTE.woodDark, pattern: PATTERN.planks });
             b.box(0, cy, 0, w / 2 + 0.05, h / 2 + 0.05, 0.05, { color: PALETTE.copper, pattern: PATTERN.plate });
@@ -178,19 +181,6 @@ export class StaticWorld {
         case 'boat':
           floating.with(at, () => addBoat(floating, d, phase));
           break;
-        case 'mirror': {
-          const w = 1.45 * d.scale;
-          b.with(at, () => {
-            b.cylinder(0, -0.05, 0, 0.06, 0.06, 0.2, 6, { color: PALETTE.metalDark });
-            const tilt = new Matrix4().makeRotationX(-0.55);
-            tilt.setPosition(0, 0.3, 0);
-            b.with(tilt, () => {
-              b.box(0, 0, 0, w, 0.035, 0.34 * d.scale, { color: PALETTE.white, pattern: PATTERN.plain }, { color: col('#31589a'), pattern: PATTERN.solar });
-              b.box(0, 0.04, 0, 0.03, 0.012, 0.34 * d.scale, { color: PALETTE.white });
-            });
-          });
-          break;
-        }
         case 'crane':
           b.with(at, () => addCrane(b, d.scale));
           glowB.with(at, () => glowB.box(0, 14.6 * d.scale, 0, 0.18, 0.12, 0.18, { color: col('#ff5a3c') }));
@@ -366,7 +356,8 @@ function addCrane(b: GeoBuilder, s: number): void {
   const dark = { color: PALETTE.copperDark };
   const H = 13 * s;
   const r = 0.9 * s;
-  b.box(0, 0.25 * s, 0, r + 0.4, 0.25 * s, r + 0.4, { color: PALETTE.concrete, pattern: PATTERN.concrete });
+  // The footing is flush with the quay: there is nothing there to bump into or hide behind.
+  b.box(0, 0.02, 0, r + 0.4, 0.04, r + 0.4, { color: PALETTE.concrete, pattern: PATTERN.concrete });
   for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) b.box(sx * r, H / 2, sz * r, 0.11, H / 2, 0.11, frame);
   const bays = 6;
   for (let i = 0; i < bays; i++) {

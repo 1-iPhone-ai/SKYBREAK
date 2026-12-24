@@ -108,7 +108,6 @@ export type DecorKind =
   | 'buoy'
   | 'boat'
   | 'windsock'
-  | 'mirror'
   | 'crane';
 
 export interface DecorDef {

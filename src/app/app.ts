@@ -531,7 +531,9 @@ export class App {
           else if (overlay) this.closeOverlay();
           return;
         case 'waypoint':
-          this.toggleWaypoint();
+          // With the map open it goes at the map's cursor, otherwise where the player looks.
+          if (overlay === 'map') this.ui.navigate(a);
+          else this.toggleWaypoint();
           return;
         case 'spectateNext':
           if (this.state === 'spectating') this.spectate(1);
@@ -572,7 +574,6 @@ export class App {
   private toggleWaypoint(): void {
     const mode = this.mode;
     if (!mode) return;
-    if (this.ui.overlay() === 'map') return; // the map sets it directly
     const me = mode.sim.actor(this.viewedId);
     const cam = cameraPose(mode.sim.world, me, me.pos, me.viewHeight, this.input.look);
     const hit = mode.sim.world.raycast(cam.origin, dirFromYawPitch(this.input.look.yaw, this.input.look.pitch), 600, 'sight');

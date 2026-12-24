@@ -43,6 +43,8 @@ export const MAT = {
   sandbag: mat('sandbag', 'sand'),
   /** Blocks like a tree trunk; the renderer draws the tree from its decor entry. */
   trunk: mat('invisible', 'wood'),
+  /** Likewise for a moored boat's hull and cabin. */
+  hull: mat('invisible', 'wood'),
 } as const;
 
 export type Extra = Partial<Pick<ColliderDef, 'thickness' | 'climbable' | 'solid' | 'shots' | 'sight'>>;

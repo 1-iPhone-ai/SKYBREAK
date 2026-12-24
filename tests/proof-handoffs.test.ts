@@ -1113,6 +1113,20 @@ describe('attack-to-heal swaps', () => {
 // ---------------------------------------------------------------- menus and overlays
 
 describe('returning from menus and overlays', () => {
+  it('sets and removes a waypoint at the map cursor with Square or the middle button', async () => {
+    const rig = await Rig.open();
+    rig.startPractice();
+    const waypoint = () => (rig.app as unknown as { waypoint: { x: number; z: number } | null }).waypoint;
+    rig.tap(BTN.up);
+    expect(rig.overlay).toBe('map');
+    rig.tap(BTN.square);
+    expect(waypoint()).not.toBeNull();
+    rig.tap(BTN.square);
+    expect(waypoint()).toBeNull();
+    rig.tapMouse(1);
+    expect(waypoint()).not.toBeNull();
+  });
+
   const open = async (quick = false) => {
     const rig = await Rig.open({ settings: withPreset('default', quick) });
     rig.startPractice();

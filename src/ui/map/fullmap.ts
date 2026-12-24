@@ -267,7 +267,7 @@ export class FullMap {
       const item = this.list[i];
       if (item) setText(item.dist, `${Math.round(distXZ(me, l))} m`);
     });
-    const rows = mapHints(f.ctx.input.device(), (action) => glyphFor(f.ctx.input, action));
+    const rows = mapHints(f.ctx.input.device(), (action, context) => glyphFor(f.ctx.input, action, context));
     // Keyed on the resolved glyphs, so remaps and another pad show up.
     const key = JSON.stringify(rows);
     if (key === this.hintKey) return;

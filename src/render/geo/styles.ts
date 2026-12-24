@@ -273,9 +273,19 @@ export function addStyled(b: GeoBuilder, def: ColliderDef): void {
     case 'panel':
       addEdgeFrame(b, def.hx, def.y0, def.y1, def.hz, 0.05, { color: PALETTE.copper });
       break;
-    case 'solar':
-      addEdgeFrame(b, def.hx, def.y0, def.y1, def.hz, Math.min(0.06, def.hz), { color: PALETTE.white });
+    case 'solar': {
+      // A heliostat: two mirror leaves on a centre mount under a bright lid.
+      // All of it hugs the collider, so what hides a body also stops a shot.
+      const frame = { color: PALETTE.white };
+      addEdgeFrame(b, def.hx, def.y0, def.y1, def.hz, Math.min(0.06, def.hz), frame);
+      const mid = (def.y0 + def.y1) / 2;
+      for (const sz of [-1, 1]) {
+        b.box(0, mid, sz * (def.hz + 0.012), 0.04, h / 2, 0.012, frame);
+        b.box(0, mid, sz * (def.hz + 0.012), def.hx, 0.022, 0.012, { color: PALETTE.metalDark });
+      }
+      b.box(0, def.y1, 0, def.hx - 0.08, 0.012, def.hz, { color: col('#a9c8ee') });
       break;
+    }
     case 'piece':
       addEdgeFrame(b, def.hx, def.y0, def.y1, def.hz, 0.07, { color: PALETTE.copper });
       break;

@@ -398,13 +398,13 @@ export type Hint = [keys: string[], text: string];
 type Glyphs = Pick<InputSystem, 'glyph' | 'device' | 'needsHold'>;
 
 /** Hints beside the full map for the current device. */
-export function mapHints(device: ReturnType<InputSystem['device']>, glyph: (action: InputAction) => string): Hint[] {
+export function mapHints(device: ReturnType<InputSystem['device']>, glyph: (action: InputAction, context?: BindingContext) => string): Hint[] {
   if (device === 'touch') return [[[], 'Tap the map to set or remove the waypoint']];
   const pad = device === 'gamepad';
   const cursor: InputAction[] = pad ? ['uiUp', 'uiLeft'] : ['uiUp', 'uiDown', 'uiLeft', 'uiRight'];
   const rows: Hint[] = [
-    [cursor.map(glyph), 'Move cursor'],
-    [[glyph('uiAccept')], 'Set or remove'],
+    [cursor.map((action) => glyph(action)), 'Move cursor'],
+    [[glyph('uiAccept'), glyph('waypoint', 'menu')], 'Set or remove'],
     [[glyph('uiTabPrev'), glyph('uiTabNext')], 'Landmarks'],
     [[glyph(pad ? 'uiBack' : 'map')], 'Close'],
   ];

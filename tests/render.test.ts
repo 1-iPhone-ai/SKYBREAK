@@ -4,12 +4,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildIsland } from '../src/map/island';
 import { createAnim, poseActor, Solved, solve, type PoseResult } from '../src/render/characters/rig';
 import { Effects, type EffectHooks } from '../src/render/effects/effects';
+import { GeoBuilder } from '../src/render/geo/builder';
+import { addStyled } from '../src/render/geo/styles';
 import { QUALITY } from '../src/render/quality';
+import { StaticWorld } from '../src/render/world/statics';
 import { StructureView } from '../src/render/world/structures';
 import { TowerView } from '../src/render/world/towers';
 import { v3, type Vec3 } from '../src/shared/math';
 import type { GameEvent } from '../src/sim/events';
-import { WEAPONS } from '../src/sim/tuning';
+import { MOVEMENT, WEAPONS } from '../src/sim/tuning';
 import type { ColliderDef } from '../src/sim/world/collider';
 import { flatMap, makeSim, type FlatMapOptions } from './helpers';
 
@@ -212,5 +215,80 @@ describe('what is drawn matches what is solid after a collapse', () => {
     for (const c of def.colliders) if (!rubble.has(place(c))) expect(after).not.toContain(place(c));
     for (const r of def.rubble!) expect(after).toContain(place(r));
     vi.unstubAllGlobals();
+  });
+});
+
+describe('what is drawn matches what is solid in the open', () => {
+  const map = buildIsland();
+
+  it('draws a heliostat no bigger than what stops a shot', () => {
+    const panels = map.colliders.filter((c) => c.visual === 'solar');
+    expect(panels.length).toBeGreaterThan(0);
+    for (const def of panels) {
+      const b = new GeoBuilder();
+      addStyled(b, def);
+      const box = b.build();
+      box.computeBoundingBox();
+      const { min, max } = box.boundingBox!;
+      expect(Math.max(-min.x, max.x) - def.hx).toBeLessThan(0.05);
+      expect(Math.max(-min.z, max.z) - def.hz).toBeLessThan(0.05);
+      expect(max.y - def.y1).toBeLessThan(0.05);
+    }
+  });
+
+  it('draws nothing board-like at body height that a shot would pass through', () => {
+    const paint: Record<string, unknown> = new Proxy({}, { get: (t: Record<string, unknown>, k: string) => (k in t ? t[k] : () => paint), set: (t: Record<string, unknown>, k: string, v) => ((t[k] = v), true) });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) });
+    // Turbine rotors are up on their masts, a buoy is too small to hide behind,
+    // and a boat's mast and sail stand over the solid hull checked below.
+    const exempt = new Set(['rotor', 'buoy', 'boat', 'grass', 'shrub', 'pine']);
+    const solid = map.colliders.filter((c) => c.solid !== false);
+    const inside = (p: Vector3) =>
+      solid.some((c) => {
+        const dx = p.x - c.x;
+        const dz = p.z - c.z;
+        const cos = Math.cos(c.yaw ?? 0);
+        const sin = Math.sin(c.yaw ?? 0);
+        return Math.abs(cos * dx - sin * dz) < c.hx + 0.15 && Math.abs(sin * dx + cos * dz) < c.hz + 0.15 && p.y > c.y0 - 0.15 && p.y < c.y1 + 0.15;
+      });
+    const loose: string[] = [];
+    const { world: ground } = makeSim({ map });
+    for (const d of map.decor.filter((d) => !exempt.has(d.kind))) {
+      // Body height above whatever a player would stand on there.
+      const floor = ground.groundAt(d.x, d.z, d.y + 0.05, 0.1).y;
+      const world = new StaticWorld({ ...map, colliders: [], decor: [d] });
+      world.group.traverse((o) => {
+        const geometry = (o as Mesh).geometry;
+        const at = geometry?.getAttribute('position');
+        if (!at) return;
+        const count = geometry.index ? geometry.index.count : at.count;
+        for (let i = 0; i < count; i += 3) {
+          const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(at, geometry.index ? geometry.index.getX(i + k) : i + k)) as [Vector3, Vector3, Vector3];
+          if (Math.max(a.y, b.y, c.y) < floor + 0.35 || Math.min(a.y, b.y, c.y) > floor + MOVEMENT.standHeight) continue;
+          // Posts and struts are slivers; a board is broad in both directions.
+          const area = new Vector3().subVectors(b, a).cross(new Vector3().subVectors(c, a)).length() / 2;
+          const breadth = (2 * area) / Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
+          if (breadth > 0.3 && ![a, b, c].every(inside)) loose.push(`${d.kind} at ${d.x}, ${d.z}`);
+        }
+      });
+      world.dispose();
+    }
+    vi.unstubAllGlobals();
+    expect([...new Set(loose)]).toEqual([]);
+  });
+
+  it('stops a shot at the hull of every moored boat', () => {
+    const sim = makeSim({ map });
+    const boats = map.decor.filter((d) => d.kind === 'boat');
+    expect(boats.length).toBeGreaterThan(0);
+    for (const boat of boats) {
+      // Across the beam, a little above the water.
+      const side = v3(Math.cos(boat.yaw), 0, -Math.sin(boat.yaw));
+      const from = v3(boat.x + side.x * 6, boat.y + 0.3, boat.z + side.z * 6);
+      const hit = sim.world.raycast(from, v3(-side.x, 0, -side.z), 12, 'shots');
+      expect(hit?.collider?.def.visual).toBe('invisible');
+      expect(hit?.t).toBeGreaterThan(4);
+      expect(hit?.t).toBeLessThan(6);
+    }
   });
 });

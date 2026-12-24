@@ -273,9 +273,9 @@ function dressing(b: MapBuilder): void {
   for (const x of [112, 140, 166]) b.decorate('flag', x, FLOOR, 197.4, DOWNWIND_YAW, 1.2);
   for (const z of [150, 182]) b.decorate('pipe', 133, FLOOR + 3.4, z, 0, 1.5);
   b.decorate('pipe', 143.2, FLOOR + 3.4, 160, 0, 1.5);
-  b.decorate('boat', 120, 0, 210, Math.PI / 2, 1.2);
-  b.decorate('boat', 152, 0, 212, Math.PI / 2 + 0.2, 1);
-  b.decorate('boat', 184, 0, 152, 0.3, 1.1);
+  skiff(b, 120, 210, Math.PI / 2, 1.2);
+  skiff(b, 152, 212, Math.PI / 2 + 0.2, 1);
+  skiff(b, 184, 152, 0.3, 1.1);
   for (const [x, z] of [
     [126, 222],
     [172, 220],
@@ -284,6 +284,18 @@ function dressing(b: MapBuilder): void {
   ] as const) {
     b.decorate('buoy', x, 0, z, 0, 1);
   }
+}
+
+/** A moored boat, with hull and cabin that stop swimmers, sight and shots. */
+function skiff(b: MapBuilder, x: number, z: number, yaw: number, s: number): void {
+  b.decorate('boat', x, 0, z, yaw, s);
+  const length = 2.6 * s;
+  const beam = 0.95 * s;
+  // Offsets are along the boat's own length, bow toward local -z.
+  const part = (along: number, hx: number, hz: number, y0: number, y1: number) =>
+    b.add(block(x + Math.sin(yaw) * along, z + Math.cos(yaw) * along, hx, hz, y0, y1, yaw, MAT.hull));
+  part(length * 0.075, beam * 0.85, length * 0.775, -0.3 * s, 0.48 * s);
+  part(length * 0.35, beam * 0.5, length * 0.2, 0.48 * s, 1.16 * s);
 }
 
 export function buildQuay(b: MapBuilder): void {

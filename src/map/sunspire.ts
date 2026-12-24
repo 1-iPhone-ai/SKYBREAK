@@ -116,7 +116,6 @@ function mirrors(b: MapBuilder): void {
   for (const z of [-85, -79, -73]) {
     for (let x = 76; x <= 106; x += 6) {
       b.add(block(x, z, 1.5, 0.15, GROUND, GROUND + 1.35, 0, MAT.solar));
-      b.decorate('mirror', x, GROUND + 1.35, z, 0.25, 1);
     }
   }
 }

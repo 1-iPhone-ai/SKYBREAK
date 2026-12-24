@@ -87,6 +87,8 @@ version would need.
 - Bots know which caches have been opened without seeing them, and a hit tells
   them roughly where it came from.
 - Characters and their animations are simple procedural shapes.
+- Grass, shrubs, buoys and thin posts (lamps, flags, signs) have no collision:
+  you walk or swim through them, and they stop no shots.
 
 What was run, and the numbers, are in [docs/TESTING.md](docs/TESTING.md);
 [PROGRESS.md](PROGRESS.md) has the next task.

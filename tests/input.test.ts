@@ -1162,6 +1162,25 @@ describe('bindings', () => {
     }
   });
 
+  it('asks before leaving mid-match when anything played there is on Ctrl', () => {
+    const rig = new Rig();
+    const asked = () => rig.target.dispatch('beforeunload').defaultPrevented;
+    expect(asked()).toBe(false);
+    expect(rig.input.bind('kbm', 'build', 'wall', 'ControlLeft').ok).toBe(true);
+    expect(asked()).toBe(true);
+    rig.to('menu');
+    expect(asked()).toBe(false);
+  });
+
+  it('lists no inventory control that the inventory ignores', () => {
+    for (const device of ['kbm', 'gamepad'] as const) {
+      const listed = new Rig().input.listBindings(device, 'inventory').map((r) => r.action);
+      expect(listed).toContain('dropItem');
+      expect(listed).not.toContain('uiTabPrev');
+      expect(listed).not.toContain('uiTabNext');
+    }
+  });
+
   it('adds Ctrl beside C only when asked', () => {
     const rig = new Rig();
     rig.key('ControlLeft', true, { ctrlKey: true });

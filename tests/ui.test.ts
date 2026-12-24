@@ -350,12 +350,12 @@ describe('text', () => {
 });
 
 describe('key hints', () => {
-  const mapKeys = (input: InputSystem) => mapHints(input.device(), (a) => glyphFor(input, a)).flatMap(([keys]) => keys);
+  const mapKeys = (input: InputSystem) => mapHints(input.device(), (a, c) => glyphFor(input, a, c)).flatMap(([keys]) => keys);
 
   it('shows every map control on both devices, following remaps', () => {
-    expect(mapKeys(inputOn('kbm'))).toEqual(['↑', '↓', '←', '→', 'Enter', 'Q', 'E', 'M']);
+    expect(mapKeys(inputOn('kbm'))).toEqual(['↑', '↓', '←', '→', 'Enter', 'MMB', 'Q', 'E', 'M']);
     expect(mapKeys(inputOn('kbm', { ...defaultSettings(), keyBindings: { 'combat.map': ['KeyN'] } }))).toContain('N');
-    expect(mapKeys(inputOn('gamepad'))).toEqual(['↑', '←', '✕', 'L1', 'R1', '○']);
+    expect(mapKeys(inputOn('gamepad'))).toEqual(['↑', '←', '✕', '□', 'L1', 'R1', '○']);
   });
 
   it('says how to choose a piece when pieces have no buttons of their own', () => {

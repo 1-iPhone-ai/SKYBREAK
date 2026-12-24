@@ -160,6 +160,9 @@ interface Capture {
   append: boolean;
 }
 
+/** Every context a match can be in. */
+const IN_MATCH: readonly InputContext[] = ['combat', 'transport', 'build', 'edit', 'inventory', 'map', 'spectate'];
+
 const ui = (entries: [InputAction, UiActionType][]) => new Map<InputAction, UiActionType>(entries);
 const UI_ACTIONS = ui([
   ['pause', 'pause'],
@@ -1099,9 +1102,12 @@ class Input implements SkybreakInput {
   }
 
   private onBeforeUnload(e: BeforeUnloadEvent): void {
-    // A page cannot cancel Ctrl+W, so ask first if the player crouches with Ctrl mid-game.
-    const keys = this.actionMap('combat', 'kbm');
-    if (this.ctx === 'menu' || !(keys.has('ControlLeft') || keys.has('ControlRight'))) return;
+    // A page cannot cancel Ctrl+W, so ask first mid-game if anything played there sits on Ctrl.
+    const onCtrl = (context: InputContext) => {
+      const keys = this.actionMap(context, 'kbm');
+      return keys.has('ControlLeft') || keys.has('ControlRight');
+    };
+    if (this.ctx === 'menu' || !IN_MATCH.some(onCtrl)) return;
     e.preventDefault();
     e.returnValue = '';
   }
