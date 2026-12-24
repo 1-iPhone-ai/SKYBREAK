@@ -15,6 +15,8 @@ export interface Landmark {
   radius: number;
   /** Short gameplay purpose, shown on the map screen. */
   purpose: string;
+  /** A low-risk landing: fewer bots make for it. */
+  quiet?: boolean;
 }
 
 export interface LootSpot {

@@ -148,8 +148,9 @@ export class StormGoal implements Goal {
     const bridge = this.bridgeRoute(bot, frame, home);
     if (bridge && bridge.seconds < best.seconds - 8) best = bridge;
 
-    // Bridges that can be shot away are not for the cautious.
-    if (best === direct && (!complete || bot.personality.risk < 0.35) && frame.paths > 0) {
+    // Bridges that can be shot away are not for the cautious. This second search does not wait
+    // for the tick's allowance: below forty bots it is a single one, spent on the first.
+    if (best === direct && (!complete || bot.personality.risk < 0.35)) {
       frame.paths--;
       const trail = sim.nav.findPath(pos, home, { maxNodes: 20000, permanentOnly: true });
       if (trail) {

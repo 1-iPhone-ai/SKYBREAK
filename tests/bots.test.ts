@@ -5,7 +5,9 @@ import { drive } from '../src/bots/body';
 import { Bot } from '../src/bots/bot';
 import { newIntent } from '../src/bots/frame';
 import { HealGoal } from '../src/bots/goals/combat';
+import { dealDrops } from '../src/bots/goals/airborne';
 import { LootGoal } from '../src/bots/goals/loot';
+import { StormGoal } from '../src/bots/goals/rotate';
 import { rideLift } from '../src/bots/goals/towers';
 import { SKILLS } from '../src/bots/profile';
 import { Travel } from '../src/bots/travel';
@@ -448,6 +450,25 @@ function match(ruleset: Ruleset, seconds: number, seed = 1) {
 
 const state = (sim: Sim) => sim.actors.map((a) => [a.pos.x, a.pos.y, a.pos.z, a.yaw, a.health, a.armor, a.alive, a.stats.damageDealt]);
 
+describe('storm routes', () => {
+  it('sends the cautious round by the permanent way even when one search is all a tick allows', () => {
+    // A channel with a bridge that can be shot away straight ahead, and a permanent one beside it.
+    const bridge = (x: number): ColliderDef => ({ shape: 'box', x, z: 0, y0: 0.3, y1: 0.6, hx: 1.5, hz: 9, surface: 'wood', visual: 'walkway' });
+    const map = flatMap({ height: (_x, z) => (Math.abs(z) < 8 ? -3 : 0.6), waterLevel: 0, colliders: [bridge(18)] });
+    const sim = makeSim({ map });
+    sim.world.add(bridge(14), { kind: 'tower', id: 0, part: 20 });
+    const home = v3(14, 0.6, -14);
+    const planned = (risk: number) => {
+      sim.placeActor(sim.actor(0), v3(14, 0.6, 14), 0);
+      const bot = new Bot(sim, 0, SKILLS.normal, new Rng(1), home);
+      bot.personality.risk = risk;
+      return new StormGoal()['plan'](bot, { sim, tick: 0, time: 0, arena: null, paths: 1 }, home).kind;
+    };
+    expect(planned(0.2)).toBe('trail');
+    expect(planned(0.8)).toBe('direct');
+  });
+});
+
 describe('solo matches', () => {
   it('lands, loots and fights in the opening, and builds only in Build', () => {
     const { sim, ai, events, buildCommands } = match('build', STORM.lootTime + 60);
@@ -497,6 +518,18 @@ describe('solo matches', () => {
     const room = spots.map((p) => Math.min(...spots.filter((q) => q !== p).map((q) => distXZ(p, q)))).sort((a, b) => a - b);
     expect(room[8]).toBeGreaterThan(20);
   }, 60_000);
+
+  it('leaves the quiet landing mostly to the player', () => {
+    const sim = makeSim({ map: island });
+    const at = (id: string, p: Vec3) => {
+      const l = island.landmarks.find((m) => m.id === id)!;
+      return distXZ(p, l) <= l.radius ? 1 : 0;
+    };
+    const drops = Array.from({ length: 400 }, (_, seed) => dealDrops(sim, 15, new Rng(seed))).flat();
+    const per = (id: string) => drops.reduce((n, p) => n + at(id, p), 0) / 400;
+    for (const other of ['gorge', 'quay', 'sunspire']) expect(per('mossbank')).toBeLessThan(per(other) * 0.75);
+    expect(per('mossbank')).toBeGreaterThan(0.2); // still contested now and then
+  }, 30_000);
 
   it('does not drop two controllers that share a seed on the same spot', () => {
     const players = [0, 1].map((i) => ({ name: `B${i}`, isBot: true, variant: i }));

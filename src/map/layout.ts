@@ -45,6 +45,7 @@ export const LANDMARKS: readonly Landmark[] = [
     z: 20,
     radius: 65,
     purpose: 'A quiet landing with winding irrigation channels and plenty of salvage.',
+    quiet: true,
   },
 ];
 

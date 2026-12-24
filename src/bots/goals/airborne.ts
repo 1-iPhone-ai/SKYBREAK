@@ -8,12 +8,16 @@ import type { Frame, Intent } from '../frame';
 import { footing } from '../spatial';
 import type { Goal } from './goal';
 
+/** Share of the candidate spots at a quiet landmark that are still considered. */
+const QUIET_SHARE = 0.1;
+
 /**
  * Where each bot of a lobby means to drop, dealt before anyone acts: supply
  * points with room between them, so no bot needs to learn another's plans.
  */
 export function dealDrops(sim: Sim, count: number, rng: Rng): Vec3[] {
   const supplies = [...sim.map.caches, ...sim.map.lootSpots];
+  const quiet = sim.map.landmarks.filter((l) => l.quiet);
   const dealt: Vec3[] = [];
   while (dealt.length < count) {
     // A few points across the landmarks and the wilds; take the one with the most room.
@@ -23,6 +27,8 @@ export function dealDrops(sim: Sim, count: number, rng: Rng): Vec3[] {
       const mark = sim.map.landmarks.length > 0 && rng.chance(0.45) ? rng.pick(sim.map.landmarks) : null;
       const near = mark ? supplies.filter((s) => distXZ(s, mark) <= mark.radius) : supplies;
       const spot = rng.pick(near.length > 0 ? near : supplies);
+      // It is out of the way, so room alone would favour it: pass most of it over.
+      if (quiet.some((l) => distXZ(spot, l) <= l.radius) && !rng.chance(QUIET_SHARE)) continue;
       const space = Math.min(170, ...dealt.map((d) => distXZ(spot, d))) + rng.float(0, 30);
       if (space <= room) continue;
       room = space;
