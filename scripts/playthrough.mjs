@@ -5,8 +5,9 @@
  * restart twice.
  *
  * It fails on console errors, external requests, a match that does not reset
- * cleanly or listeners that pile up across restarts. Picking up, fighting and
- * felling the mast depend on the bots, so they are reported rather than required.
+ * cleanly, listeners that pile up across restarts, or a run that never picked up
+ * a weapon, dealt damage or brought the mast down. Bots can get in the way of
+ * those three, so try another seed before reading one failure as a defect.
  *
  *   npm run playthrough [-- --ruleset build|zero|both --seed 7]
  */
@@ -237,18 +238,24 @@ for (const ruleset of rulesets) {
     await screenshot(page, `${ruleset}-landed`, 'playthrough');
     // Bots take weapons too: head for whichever is nearest right now.
     const tried = [];
+    // Latched as it happens: being eliminated empties the inventory.
+    let armed = false;
     for (let attempt = 0; attempt < 6; attempt++) {
       const now = await d.state();
-      if (!now.me.alive || weaponHeld(now)) break;
+      armed ||= weaponHeld(now);
+      if (!now.me.alive || armed) break;
       const spot = now.weaponsOnGround
         .filter((w) => Math.abs(w.y - now.me.pos.y) < 4 && tried.every((t) => dist(t, w) > 3))
         .sort((a, b) => dist(a, now.me.pos) - dist(b, now.me.pos))[0];
       if (!spot) break;
       tried.push(spot);
       await travel(d, match.sim, spot);
-      for (let i = 0; i < 3 && !weaponHeld(await d.state()); i++) await d.press('KeyE', 200);
+      for (let i = 0; i < 3 && !armed; i++) {
+        await d.press('KeyE', 200);
+        armed ||= weaponHeld(await d.state());
+      }
     }
-    report.weapon = weaponHeld(await d.state());
+    report.weapon = armed || weaponHeld(await d.state());
     report.attempts = tried.length;
     if (report.weapon) {
       if ((await d.state()).me.alive) report.mastFelled = await fellMast(d, match.sim, match.view);
