@@ -428,6 +428,21 @@ describe('world changes', () => {
     sim.world.add(wall(-12, 12, -3));
     expect(length(from, route(sim, from, to, { permanentOnly: true }))).toBeGreaterThan(25);
   });
+
+  it('keeps the permanent grid in step with the world, so no backlog builds up', () => {
+    const sim = simOn();
+    const from = v3(0, 0, 6);
+    const to = v3(0, 0, -6);
+    route(sim, from, to);
+    route(sim, from, to, { permanentOnly: true });
+    sim.world.add(wall(-12, 12, 0));
+    const before = sim.nav.stats.builds;
+    // Asking for an ordinary route brings both grids up to date.
+    route(sim, from, to);
+    expect(sim.nav.stats.builds).toBe(before + 2);
+    expect(length(from, route(sim, from, to, { permanentOnly: true }))).toBeGreaterThan(25);
+    expect(sim.nav.stats.builds).toBe(before + 2);
+  });
 });
 
 describe('distance fields', () => {

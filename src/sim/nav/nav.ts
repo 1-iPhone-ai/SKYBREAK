@@ -100,6 +100,9 @@ export class NavGrid {
       layer.sync(permanent ? this.main : this.permanent);
       this.stats.builds++;
       this.stats.buildMs += this.clock() - t0;
+      // The permanent grid is only asked for at storm time. Kept in step here, minutes of
+      // changes cannot pile up and land in one tick (or outrun the change log and force a rebuild).
+      if (!permanent && this.permanent) this.layer(true);
     }
     return layer;
   }
