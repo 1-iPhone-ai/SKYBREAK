@@ -161,7 +161,8 @@ export class Senses {
     const spread = Math.min(SEARCH_MAX, this.uncertainty(c, time));
     if (!c.searched && spread >= SEARCH_MIN) {
       const angle = this.rng.float(0, Math.PI * 2);
-      const far = spread * this.rng.float(0.75, 1);
+      // Never short of the minimum (with a metre to spare for snapping to walkable ground).
+      const far = Math.max(SEARCH_MIN + 1, spread * this.rng.float(0.75, 1));
       const spot = this.sim.nav.nearest(v3(c.pos.x + Math.cos(angle) * far, c.pos.y, c.pos.z + Math.sin(angle) * far));
       // Not across a ravine, where getting there would mean a long way round.
       if (spot && distXZ(spot, c.pos) >= SEARCH_MIN && Math.abs(spot.y - c.pos.y) < 3 && noDrop(this.sim, c.pos, spot)) {

@@ -99,6 +99,27 @@ describe('perception', () => {
     expect(contact(ai, 1)).toMatchObject({ visible: true, uncertainty: 0, pos: v3(-10, 0, -16) });
   });
 
+  it('still takes a second look when it reaches the spot almost at once', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const sim = makeSim({ map: flatMap(), count: 2 });
+      const me = sim.actor(0);
+      const other = sim.actor(1);
+      sim.placeActor(me, v3(0, 0, 0), 0);
+      sim.placeActor(other, v3(10, 0, -16), 0);
+      const ai = botsFor(sim, [0], { seed });
+      watch(sim, ai, 1.5);
+      sim.placeActor(other, v3(0, 0, 60), 0);
+      // There as soon as the first 1.5 s are up, with the uncertainty only just past six metres.
+      watch(sim, ai, 1.45);
+      sim.placeActor(me, v3(5, 0, -8), 0);
+      watch(sim, ai, SIM_DT);
+      sim.placeActor(me, v3(10, 0, -16), 0);
+      watch(sim, ai, 0.25);
+      expect(contact(ai, 1), `seed ${seed}`).toBeDefined();
+      expect(distXZ(contact(ai, 1)!.pos, v3(10, 0, -16)), `seed ${seed}`).toBeGreaterThanOrEqual(6);
+    }
+  });
+
   it('looks once more, further out, when the spot it remembers turns out to be empty', () => {
     const sim = makeSim({ map: flatMap(), count: 2 });
     const me = sim.actor(0);

@@ -290,7 +290,8 @@ export class FightGoal implements Goal {
   /** Shoots out a structure the enemy has just put between us. */
   private breach(bot: Bot, frame: Frame, intent: Intent, foe: Contact): void {
     const actor = bot.actor;
-    if (bot.builder.busy || frame.time - foe.seenAt > 5 || frame.time - (this.lostSince ?? frame.time) < bot.skill.reaction) return;
+    // A spot being searched is a guess, not where they went: nothing to shoot through to.
+    if (bot.builder.busy || foe.searched || frame.time - foe.seenAt > 5 || frame.time - (this.lostSince ?? frame.time) < bot.skill.reaction) return;
     if (bot.personality.aggression < 0.35 || totalRounds(actor) < 25) return;
     const eye = eyeOf(actor);
     const to = sub(v3(foe.pos.x, foe.pos.y + 1, foe.pos.z), eye);

@@ -134,8 +134,8 @@ export class TowerGoal implements Goal {
     for (const tower of sim.map.towers) {
       if (!standing(sim, tower.id) || distXZ(actor.pos, tower.base) > 100 || time < (this.passed.get(tower.id) ?? 0)) continue;
       for (const c of bot.senses.contacts.values()) {
-        // Someone within a few steps is shot at, not the scenery.
-        if (c.knownAt > time || time - c.updatedAt > 5 || dist(actor.pos, c.pos) < 12) continue;
+        // Someone within a few steps is shot at, not the scenery, and a mast is not dropped on a guess.
+        if (c.knownAt > time || c.searched || time - c.updatedAt > 5 || dist(actor.pos, c.pos) < 12) continue;
         const riding = distXZ(c.pos, tower.updraft) < 6 && c.pos.y > tower.base.y + 6;
         const perched = distXZ(c.pos, tower.base) < 9 && c.pos.y > tower.base.y + 15;
         const under = tower.falls.findIndex((f) => inside(c.pos, f.footprint));
