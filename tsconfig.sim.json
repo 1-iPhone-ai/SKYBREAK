@@ -1,0 +1,9 @@
+{
+  "//": "Game rules must compile without any browser (DOM) types: they run headless in Node for automated matches.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src/shared", "src/sim", "src/map", "src/bots", "src/modes"]
+}
