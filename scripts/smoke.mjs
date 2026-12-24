@@ -7,6 +7,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { KeyboardMouse } from './lib/drive.mjs';
 import { ARTIFACTS, BTN, clickButton, openGame, pad, screenshot, sleep, snapshot, startServer, until } from './lib/harness.mjs';
 
 const results = [];
@@ -71,10 +72,15 @@ try {
       await clickButton(page, 'Practice course');
       const s = await until(page, (s) => s.state === 'playing' && s.mode === 'practice' && s.ruleset === ruleset, { label: 'practice' });
       await screenshot(page, `practice-${ruleset}`);
+      // Walk to the rack beside the start pad and take the long rifle.
+      const d = new KeyboardMouse(page);
+      await d.nudgeTo({ x: -80.2, z: -2 }, 0.9);
+      await d.press('KeyE', 150);
+      await until(page, (s) => s.me.inventory.slots.some((i) => i?.id === 'longrifle'), { timeout: 10_000, label: 'the long rifle picked up' });
       await page.keyboard.press('Escape');
       await until(page, (s) => s.screen === 'pause', { label: 'pause' });
       await clickButton(page, 'Quit to menu');
-      return `${s.hud.objectives.length} objectives`;
+      return `${s.hud.objectives.length} objectives, long rifle picked up`;
     });
 
     await step(`drill ${ruleset}: duel starts, stats shown`, async () => {

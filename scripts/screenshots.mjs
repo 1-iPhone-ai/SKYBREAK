@@ -41,13 +41,13 @@ const gorgeShot = async (page, d, name) => {
   await screenshot(page, name, 'screenshots');
 };
 
-await withGame('gorge before and after the collapse', async (page, d) => {
+for (const ruleset of ['zero', 'build']) await withGame(`gorge before and after the collapse, ${ruleset}`, async (page, d) => {
   await clickButton(page, 'Practice');
-  await page.locator('button[data-ruleset="zero"]:visible').click();
+  await page.locator(`button[data-ruleset="${ruleset}"]:visible`).click();
   await clickButton(page, 'Practice course');
-  await until(page, (s) => s.state === 'playing' && s.mode === 'practice');
+  await until(page, (s) => s.state === 'playing' && s.mode === 'practice' && s.ruleset === ruleset);
   await d.follow([{ x: -60, z: -16 }, { x: -34, z: -18 }]);
-  await gorgeShot(page, d, 'gorge-before');
+  await gorgeShot(page, d, `gorge-before-${ruleset}`);
   await d.follow([{ x: -30, z: -3 }]);
   await d.nudgeTo({ x: -30, z: -4 }, 0.6);
   await d.aimDown(true);
@@ -61,7 +61,7 @@ await withGame('gorge before and after the collapse', async (page, d) => {
   }
   await d.aimDown(false);
   await until(page, (s) => s.towers[P.breakTower].phase === 'fallen', { timeout: 40_000, label: 'fallen mast' });
-  await gorgeShot(page, d, 'gorge-after');
+  await gorgeShot(page, d, `gorge-after-${ruleset}`);
 });
 
 for (const ruleset of ['build', 'zero']) {

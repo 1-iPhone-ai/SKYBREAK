@@ -326,7 +326,7 @@ function zeroSteps(d, shot, brace) {
   const { post, path, route } = survey(brace);
   const cover = path[Math.floor(path.length / 2)];
   // The wingsuit cannot shed the lift's height over the near end, so land well along the mast.
-  const landing = path[2];
+  const landing = path[3];
   return [
     ...courseSteps(d, shot),
     {
@@ -385,8 +385,9 @@ function zeroSteps(d, shot, brace) {
         }
         // Short timed steps into the column: a held key could carry the rider out of the far side.
         await d.nudgeTo(lift, 1);
-        await until(d.page, (s) => s.me.pos.y > 45 || objective(s, 'lift'), { label: 'lift ride', timeout: 30_000 });
-        await until(d.page, (s) => s.me.pos.y > 44, { label: 'top of the lift', timeout: 30_000 });
+        // Turn toward the span on the way up, so there is nothing left to do at the top.
+        await d.faceTowards(path[3]);
+        await until(d.page, (s) => objective(s, 'lift'), { label: 'lift ride', timeout: 30_000 });
       },
     },
     {
@@ -395,7 +396,15 @@ function zeroSteps(d, shot, brace) {
       async run() {
         // Line up while still in the lift, so a slow first turn cannot carry the glide away.
         await d.faceTowards(landing);
+        const west = path[0];
+        const length = dist(west, path.at(-1));
+        const line = { x: (path.at(-1).x - west.x) / length, z: (path.at(-1).z - west.z) / length };
+        // From the top of the lift the wingsuit would sail past the span, so step out and
+        // fall a little first; it stays available for a moment after leaving.
+        await d.forward(true);
+        await until(d.page, (s) => s.me.pos.y < 43, { label: 'height to glide from', timeout: 30_000, every: 40 });
         await d.jump();
+        await d.forward(false);
         await until(d.page, (s) => s.me.move === 'glide', { label: 'wingsuit', timeout: 5000 });
         let steering = 0;
         const start = Date.now();
@@ -403,14 +412,17 @@ function zeroSteps(d, shot, brace) {
           const s = await d.state();
           if (!['glide', 'air'].includes(s.me.move)) break;
           if (arg('trace', '')) console.log('glide', s.time.toFixed(2), s.me.pos.x.toFixed(1), s.me.pos.y.toFixed(1), s.me.pos.z.toFixed(1), 'yaw', s.look.yaw.toFixed(2), s.me.move);
-          const near = dist(s.me.pos, landing);
-          // Braking drops a metre in two and gliding one in three; higher than that, weave it off.
-          const reach = near / Math.max(1, s.me.pos.y - landing.y);
-          const weave = reach < 2.2 && near > 15 ? (Math.floor(s.time / 0.9) % 2 ? 0.9 : -0.9) : 0;
-          const yaw = Math.atan2(-(landing.x - s.me.pos.x), -(landing.z - s.me.pos.z)) + weave;
+          // Come in along the span: aim 10 m further down it than the point abreast of us, so
+          // that wherever the deck is reached is on the deck.
+          const along = (s.me.pos.x - west.x) * line.x + (s.me.pos.z - west.z) * line.z;
+          const ahead = Math.min(length - 6, along - 10);
+          const aim = { x: west.x + line.x * ahead, z: west.z + line.z * ahead };
+          // Braking drops a metre in two and gliding one in three.
+          const reach = dist(s.me.pos, landing) / Math.max(1, s.me.pos.y - landing.y);
+          const yaw = Math.atan2(-(aim.x - s.me.pos.x), -(aim.z - s.me.pos.z));
           const error = Math.atan2(Math.sin(yaw - s.look.yaw), Math.cos(yaw - s.look.yaw));
-          // Close in or past it, hold the heading: turning back only circles.
-          await d.bank(near < 7 || (near < 20 && Math.abs(error) > Math.PI / 2) ? 0 : error);
+          // Past the end, hold the heading: turning back only circles.
+          await d.bank(Math.abs(error) > Math.PI / 2 ? 0 : error);
           const want = reach > 2.5 ? 1 : -1;
           if (want !== steering) await d.steer((steering = want));
         }

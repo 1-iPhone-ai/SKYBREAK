@@ -173,10 +173,18 @@ async function fellMast(d, sim, view) {
   return (await d.state()).towers[tower.id].phase !== 'standing';
 }
 
-/** After elimination: watch a survivor; a player still standing waits to be found. */
-async function finishOrSpectate(page, d) {
-  // Software rendering runs the match in slow motion; a survivor is not waited out.
-  const s = await until(page, (x) => x.state === 'results' || x.state === 'spectating', { timeout: 150_000, every: 500, label: 'elimination or victory' }).catch(() => null);
+/** After elimination: watch a survivor. A player still standing walks up to the others. */
+async function finishOrSpectate(page, d, sim) {
+  // Software rendering runs the match in slow motion, so the fight is brought to the player.
+  const deadline = Date.now() + 300_000;
+  let now = await d.state();
+  while (now.state === 'playing' && now.me.alive && Date.now() < deadline) {
+    const foe = now.actors.filter((a) => a.id !== 0 && a.alive).sort((a, b) => dist(a, now.me.pos) - dist(b, now.me.pos))[0];
+    if (foe && dist(foe, now.me.pos) > 6) await travel(d, sim, foe);
+    else await sleep(2000);
+    now = await d.state();
+  }
+  const s = await until(page, (x) => x.state === 'results' || x.state === 'spectating', { timeout: 30_000, every: 500, label: 'elimination or victory' }).catch(() => null);
   if (!s) return 'still alive';
   if (s.state === 'spectating') return 'spectated';
   const watch = page.locator('button:visible', { hasText: 'Spectate' }).first();
@@ -247,7 +255,8 @@ for (const ruleset of rulesets) {
       report.damageDealt = Math.round(await fight(page, d, match.sim, 60));
       await screenshot(page, `${ruleset}-fight`, 'playthrough');
     }
-    report.end = await finishOrSpectate(page, d);
+    report.end = await finishOrSpectate(page, d, match.sim);
+    if (report.end === 'still alive') report.problems.push('the match never reached spectating or a result');
     for (let i = 0; i < 2; i++) {
       report.problems.push(...(await restart(page, d)).map((p) => `restart ${i + 1}: ${p}`));
       report.restarts++;
