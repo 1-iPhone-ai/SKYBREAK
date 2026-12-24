@@ -154,7 +154,9 @@ export class OverlayView {
   private readonly footprints = new Map<string, P3[]>();
   private editKey = '';
   private editBlocked = false;
-  private readonly standIn = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(9), 3));
+  /** Stand-ins for the ghost and its outline: programs depend on a geometry's attributes, so these are built the same way. */
+  private readonly standIn = shapeGeometry({ shape: 'box', x: 0, z: 0, y0: 0, y1: 1, hx: 0.5, hz: 0.5, surface: 'wood', visual: 'piece' });
+  private readonly standInEdges = new EdgesGeometry(this.standIn, 30);
   /** Outline of the shape the edit would leave behind. */
   private readonly result = new Group();
   private readonly resultLine = new LineBasicMaterial({ color: HOVER, transparent: true, opacity: 0.95, toneMapped: false, depthTest: false });
@@ -185,7 +187,7 @@ export class OverlayView {
     // with the rest of the match.
     const standIns = new Group();
     standIns.visible = false;
-    standIns.add(new Mesh(this.standIn, this.ghostFill), new LineSegments(this.standIn, this.ghostLine), new LineSegments(this.standIn, this.resultLine));
+    standIns.add(new Mesh(this.standIn, this.ghostFill), new LineSegments(this.standInEdges, this.ghostLine), new LineSegments(this.standInEdges, this.resultLine));
     this.group.add(this.result, this.ghost, this.cross, this.tiles.mesh, this.target.mesh, this.ground.mesh, this.guide.mesh, this.waypoint, this.pathLine, this.pathPoints, standIns);
     for (const tower of map.towers) for (const brace of tower.braces) this.symbolSprite(brace.symbol);
   }
@@ -577,6 +579,7 @@ export class OverlayView {
     this.diamond.geometry.dispose();
     (this.diamond.material as MeshBasicMaterial).dispose();
     this.standIn.dispose();
+    this.standInEdges.dispose();
     this.resultLine.dispose();
     this.pathGeometry.dispose();
     (this.pathLine.material as LineBasicMaterial).dispose();
