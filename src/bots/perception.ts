@@ -38,11 +38,15 @@ export interface Contact {
 }
 
 const SIGHT_RANGE = 180;
-/** Inside this distance the view is wider (the third-person camera sees around). */
-const CLOSE_RANGE = 8;
-const HALF_FOV = 1.15;
-const CLOSE_HALF_FOV = 2.0;
-const HALF_FOV_VERTICAL = 1.0;
+/*
+ * Half-angles of the view, matched to the player's camera at its default field
+ * of view (75 degrees tall, so about 54 to each side at 16:9).
+ */
+const HALF_FOV = 0.94;
+const HALF_FOV_VERTICAL = 0.7;
+/** Close by it is wider: the camera sits behind the shoulder and sees past the sides. */
+const CLOSE_RANGE = 5;
+const CLOSE_HALF_FOV = 1.75;
 /** Sight rays per look, not counting contacts already in view. */
 const MAX_CHECKS = 8;
 /** A contact lost for less than this is picked up again at once. */

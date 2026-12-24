@@ -162,8 +162,8 @@ describe('motor limits', () => {
       const sim = makeSim({ count: 2 });
       const me = sim.actor(0);
       sim.placeActor(me, v3(0, 0, 0), 0);
-      // 55 degrees to the right: in view, but needing a turn.
-      sim.placeActor(sim.actor(1), v3(6.5, 0, -4.6), 0);
+      // 45 degrees to the right: in view, but needing a turn.
+      sim.placeActor(sim.actor(1), v3(5.6, 0, -5.6), 0);
       giveContent(sim, me, weaponStack('carbine'));
       const ai = botsFor(sim, [0], { difficulty });
       // Held still until it has noticed, then let loose.
@@ -392,8 +392,8 @@ function match(ruleset: Ruleset, seconds: number, seed = 1) {
 const state = (sim: Sim) => sim.actors.map((a) => [a.pos.x, a.pos.y, a.pos.z, a.yaw, a.health, a.armor, a.alive, a.stats.damageDealt]);
 
 describe('solo matches', () => {
-  it('lands, loots and fights over the looting window, and builds only in Build', () => {
-    const { sim, ai, events, buildCommands } = match('build', STORM.lootTime);
+  it('lands, loots and fights in the opening, and builds only in Build', () => {
+    const { sim, ai, events, buildCommands } = match('build', STORM.lootTime + 60);
     const of = <T extends GameEvent['type']>(type: T) => events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
     expect(new Set(of('land').map((e) => e.actor)).size).toBeGreaterThanOrEqual(15);
     const armed = new Set(of('pickup').filter((e) => e.content.kind === 'weapon').map((e) => e.actor));

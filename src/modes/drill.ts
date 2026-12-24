@@ -35,7 +35,8 @@ function loadout(): LootContent[] {
 /** One readable line about a hit; the amount is shown beside it. */
 function describe(hit: Hit, weapon: WeaponId | undefined): string {
   const dealt = hit.attacker === LOCAL_ID && hit.actor !== LOCAL_ID;
-  if (hit.cause === 'fall') return hit.actor === LOCAL_ID ? 'You took a fall' : `${RIVAL_NAME} took a fall`;
+  // The rival's own falls have no attacker and are not logged.
+  if (hit.cause === 'fall') return 'You took a fall';
   const tool = hit.cause === 'melee' ? MELEE.name : weapon ? WEAPONS[weapon].name : 'a shot';
   const what = `${tool}${hit.headshot ? ' headshot' : ''}`;
   return dealt ? `${what} on ${RIVAL_NAME}` : `${RIVAL_NAME}'s ${what} on you`;
