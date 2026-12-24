@@ -5,7 +5,7 @@
   "type": "module",
   "description": "SKYBREAK \u2014 an original third-person battle royale that runs in the browser.",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   },
   "dependencies": {
     "three": "0.188.0"

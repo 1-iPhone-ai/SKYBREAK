@@ -2,15 +2,15 @@
 
 An original third-person battle royale that runs in the browser. You drop onto a
 flooded coastal wind farm, loot, fight fifteen bots while the storm closes, and
-can shoot a wind tower's brace to fold it into a bridge. There are two rulesets
-on the same island: **Build** (salvage, walls, ramps, live editing) and
+can shoot a wind tower's brace to bring it down as a new route. There are two
+rulesets on the same island: **Build** (salvage, walls, ramps, live editing) and
 **Zero Build** (no construction, a recharging overshield).
 
 The title lives in one place, `src/config.ts`.
 
 ## Run it
 
-Needs Node 22 or newer and a browser with WebGL 2.
+Needs Node 22.12 or newer and a browser with WebGL 2.
 
 ```bash
 npm install
@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-Open the address Vite prints (normally <http://localhost:5173>).
+Open the address Vite prints (normally <http://127.0.0.1:5173>).
 
 For the production build:
 
@@ -43,9 +43,9 @@ Two URL options help reproduce things: `?seed=1234` fixes the match seed, and
 
 | Choice | What it is |
 | --- | --- |
-| **Play** | Solo: you and 15 bots, from the drop ship to the last one standing. Easy, Normal and Hard change bot reactions, tracking, planning and edit speed only. |
+| **Play** | Solo: you and 15 bots, from the drop ship to the last one standing. Easy, Normal and Hard change bot reactions, tracking, planning, building and edit speed only. |
 | **Practice → Practice course** | The gorge course: beam, deck, rail, salvage, targets, a rival on the lift and switches for the ruleset. The next step is shown with your own bindings. |
-| **Practice → 1v1 duel** | One armed bot, matched loadouts, fixed seed, no storm. Damage dealt and received, time to first hit and the last damage events. Instant rematch or new seed. |
+| **Practice → 1v1 drill** | One armed bot, matched loadouts, no storm, on a fresh or a repeated seed. Damage dealt and received, time to first hit and the last damage events. Instant rematch or new seed. |
 
 32, 64 and 100 contestants can be picked in Settings; they are labelled
 experimental.
@@ -56,13 +56,45 @@ Both wind towers have a lift that carries anyone into gliding range and two
 braces marked with different symbols. Aim at a brace to see which way the mast
 will fall and where it lands. Break it: the lift dies, riders get a moment to
 open their wingsuit, and after a three-second warning the mast comes down as a
-bridge that stays for the rest of the match. Each tower also has a longer
-permanent route around it.
+bridge, or a ramp onto a roof, that stays for the rest of the match. Each tower
+also has a longer permanent route around it.
+
+## Status and known limitations
+
+**Playable now**, in Build and Zero Build: the practice course with its full
+sequence, the restartable 1v1 drill, and Solo for one human and 15 bots from the
+drop ship to a result, spectating and restart. Both towers fall in either
+direction and leave a usable route, and buildings break.
+
+**Not built:** Duos, Trios and Squads (pings, revives, team victory, team
+spectating), internet multiplayer, matchmaking, replays and a map editor.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes what a server-authoritative
+version would need.
+
+**Not verified:**
+
+- Nothing has been played by hand on real hardware. Keyboard and mouse feel,
+  a physical DualSense or Xbox pad, and phones or tablets are all untested;
+  input was driven by scripts and a simulated gamepad.
+- The 60 FPS target is unmeasured. There was no GPU: the browser tests render in
+  software, where a 1080p frame takes about 0.4 s.
+- Only headless Chromium was used. Firefox, Safari and Edge are untested.
+- The sounds have been measured in an offline renderer, not listened to.
+
+**Known limitations:**
+
+- 32, 64 and 100 contestants are experimental and not tuned for pacing.
+- Bots know which caches have been opened without seeing them, and a hit tells
+  them roughly where it came from.
+- Characters and their animations are simple procedural shapes.
+
+What was run, and the numbers, are in [docs/TESTING.md](docs/TESTING.md);
+[PROGRESS.md](PROGRESS.md) has the next task.
 
 ## Controls
 
 Controller and keyboard and mouse are both complete; switch at any time.
-Every binding can be changed in Settings, which also shows a live diagram for
+Most bindings can be changed in Settings, which also shows a live diagram for
 each context. Xbox pads use the matching buttons (Cross = A, Circle = B,
 Square = X, Triangle = Y, L1/R1 = LB/RB, L2/R2 = LT/RT, Options = Menu).
 
@@ -134,11 +166,13 @@ spectating.
 | `npm run sequences` | Plays both practice sequences with keyboard and mouse and a simulated DualSense |
 | `npm run matches` | Seeded all-bot matches in both rulesets, headless |
 | `npm run perf` | Browser frame and simulation timings at 16, 32, 64 and 100 |
+| `npm run playthrough` | A Solo match in each ruleset played through input events, then two restarts |
 | `npm run screenshots` | The gorge before and after the collapse, and a live duel in each ruleset |
 | `npm run balance` | Regenerates the time-to-eliminate tables in [docs/BALANCE.md](docs/BALANCE.md) |
 | `npm run audio`, `npm run test:audio` | Regenerates the sound clips and checks them in a browser |
 
-The browser scripts use Playwright's Chromium and write into `artifacts/`.
+The browser scripts use Playwright's Chromium; all but `test:audio` write into
+`artifacts/`.
 
 ## Layout
 

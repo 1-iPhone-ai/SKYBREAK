@@ -93,7 +93,7 @@ export class HomeScreen implements ScreenView {
         this.play,
         this.meta,
         h('div', 'sb-home-actions', practice, settings),
-        h('p', { class: 'sb-briefing', text: 'Towerfall: break a wind mast’s brace and it crashes down into a new bridge.' }),
+        h('p', { class: 'sb-briefing', text: 'Towerfall: break a wind mast’s brace and it crashes down into a new route.' }),
         this.notice,
       ),
       h('footer', 'sb-footer', this.hints.el, h('span', { class: 'sb-version', text: `v${GAME_VERSION}` })),
