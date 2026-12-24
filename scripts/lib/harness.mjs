@@ -58,11 +58,13 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * A page on the game with external requests refused and errors recorded.
  * `settings` are merged into the stored settings before the game starts, and
- * `init` is an extra script run in the page before the game's own.
+ * `init` is an extra script run in the page before the game's own. `scale`
+ * below 1 renders fewer pixels for the same layout. `screen` is the one to wait
+ * for before returning.
  */
-export async function openGame(url, { width = 1280, height = 720, settings = { quality: 'low' }, query = '', init } = {}) {
+export async function openGame(url, { width = 1280, height = 720, scale = 1, settings = { quality: 'low' }, query = '', init, screen = 'home' } = {}) {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale });
   const external = [];
   await context.route('**/*', (route) => {
     const u = new URL(route.request().url());
@@ -84,6 +86,14 @@ export async function openGame(url, { width = 1280, height = 720, settings = { q
       };
       window.__pad = pad;
       navigator.getGamepads = () => (pad.connected ? [pad] : []);
+      // Shader programs linked while a match is being played: each can stall a frame.
+      window.__lateShaders = 0;
+      const gl = WebGL2RenderingContext.prototype;
+      const link = gl.linkProgram;
+      gl.linkProgram = function (program) {
+        if (window.__skybreak?.snapshot().state === 'playing') window.__lateShaders++;
+        return link.call(this, program);
+      };
     },
     { settings, padId: PAD_ID },
   );
@@ -95,11 +105,14 @@ export async function openGame(url, { width = 1280, height = 720, settings = { q
     if (m.type() === 'error') errors.push(`console: ${m.text()}`);
   });
   await page.goto(url + query);
-  await page.waitForFunction(() => window.__skybreak?.snapshot().screen === 'home', null, { timeout: 120_000 });
+  await page.waitForFunction((screen) => window.__skybreak?.snapshot().screen === screen, screen, { timeout: 120_000 });
   return { browser, context, page, errors, external, close: () => browser.close() };
 }
 
 export const snapshot = (page) => page.evaluate(() => window.__skybreak.snapshot());
+export const lateShaders = (page) => page.evaluate(() => window.__lateShaders);
+/** Two animation frames: by then the game has read the latest input and drawn once. */
+export const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
 /** Waits until the snapshot satisfies `test` (a function of the snapshot, run in Node). */
 export async function until(page, test, { timeout = 60_000, every = 100, label = 'condition' } = {}) {

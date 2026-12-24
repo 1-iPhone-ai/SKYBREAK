@@ -77,7 +77,7 @@ version would need.
   a physical DualSense or Xbox pad, and phones or tablets are all untested;
   input was driven by scripts and a simulated gamepad.
 - The 60 FPS target is unmeasured. There was no GPU: the browser tests render in
-  software, where a 1080p frame takes about 0.4 s.
+  software, where a 1080p frame takes 0.3 to 0.4 s.
 - Only headless Chromium was used. Firefox, Safari and Edge are untested.
 - The sounds have been measured in an offline renderer, not listened to.
 
@@ -120,7 +120,8 @@ Square = X, Triangle = Y, L1/R1 = LB/RB, L2/R2 = LT/RT, Options = Menu).
 
 Jump leaves the ship, jump again opens the wingsuit (it also opens by itself
 above the ground). Look down and push forward to dive; pull back to brake. If
-you never jump, you are put off where an idle glide still reaches dry land.
+you never jump, you are put off where an idle glide reaches dry land, or at
+worst a short swim from it.
 
 ### Building (Build ruleset only)
 
@@ -163,6 +164,7 @@ spectating.
 | `npm test` | Unit and headless simulation tests |
 | `npm run build` | Type check and production build into `dist/` |
 | `npm run smoke` | Browser smoke test of the production build with other hosts blocked |
+| `npm run menus` | Keyboard and simulated DualSense navigation of every menu at compact and wide sizes (about half an hour without a GPU) |
 | `npm run sequences` | Plays both practice sequences with keyboard and mouse and a simulated DualSense |
 | `npm run matches` | Seeded all-bot matches in both rulesets, headless |
 | `npm run perf` | Browser frame and simulation timings at 16, 32, 64 and 100 |
@@ -171,7 +173,9 @@ spectating.
 | `npm run balance` | Regenerates the time-to-eliminate tables in [docs/BALANCE.md](docs/BALANCE.md) |
 | `npm run audio`, `npm run test:audio` | Regenerates the sound clips and checks them in a browser |
 
-The browser scripts use Playwright's Chromium; all but `test:audio` write into
+The browser scripts use Playwright's Chromium, which `npm install` does not
+download: run `npx playwright install chromium` once first (on Linux add
+`--with-deps` for the system libraries). All but `test:audio` write into
 `artifacts/`.
 
 ## Layout

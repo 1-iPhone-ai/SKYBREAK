@@ -708,6 +708,7 @@ export class App {
             overshield: me.overshield,
             stamina: me.stamina,
             alive: me.alive,
+            damageDealt: me.stats.damageDealt,
             shoulder: me.shoulder,
             inventory: structuredClone(me.inventory),
             edit: me.edit ? { ...me.edit } : null,

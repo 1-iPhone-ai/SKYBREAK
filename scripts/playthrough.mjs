@@ -4,10 +4,11 @@
  * try to bring the mast down, fight, spectate after being eliminated, then
  * restart twice.
  *
- * It fails on console errors, external requests, a match that does not reset
- * cleanly, listeners that pile up across restarts, or a run that never picked up
- * a weapon, dealt damage or brought the mast down. Bots can get in the way of
- * those three, so try another seed before reading one failure as a defect.
+ * It fails on console errors, external requests, a shader compiled during play,
+ * a match that does not reset cleanly or listeners that pile up across
+ * restarts, and on a run that never picked up a weapon, landed a hit, brought
+ * the mast down or spectated. Bots can get in the way of those four, so try
+ * another seed before reading one of them as a defect.
  *
  *   npm run playthrough [-- --ruleset build|zero|both --seed 7]
  */
@@ -17,7 +18,7 @@ import { buildIsland } from '../src/map/island.ts';
 import { createSolo } from '../src/modes/index.ts';
 import { flightPosition } from '../src/sim/match/flight.ts';
 import { KeyboardMouse, dist } from './lib/drive.mjs';
-import { ARTIFACTS, clickButton, openGame, screenshot, sleep, snapshot, startServer, until } from './lib/harness.mjs';
+import { ARTIFACTS, clickButton, frames, lateShaders, openGame, screenshot, sleep, snapshot, startServer, until } from './lib/harness.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -55,7 +56,6 @@ const LISTENER_COUNTER = `(() => {
 
 const listeners = (page) => page.evaluate(() => window.__listeners());
 const weaponHeld = (s) => s.me.inventory.slots.some((slot) => slot?.kind === 'weapon');
-const toughness = (a) => a.health + a.armor + a.overshield;
 const yawTo = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -137,9 +137,11 @@ function inSight(sim, s, range = 70) {
     .sort((p, q) => dist(p.a, s.me.pos) - dist(q.a, s.me.pos));
 }
 
-/** Shoots at whoever is in sight until something takes damage, the player falls or time runs out. */
+/** Shoots at whoever is in sight until a hit lands, the player falls or time runs out. */
 async function fight(page, d, sim, seconds) {
   const end = Date.now() + seconds * 1000;
+  // The game's own tally for the player, so that damage from anyone else does not count.
+  const before = (await d.state()).me.damageDealt;
   let dealt = 0;
   let turns = 0;
   while (Date.now() < end && dealt === 0) {
@@ -157,15 +159,14 @@ async function fight(page, d, sim, seconds) {
       continue;
     }
     turns = 0;
-    const { a, chest } = seen[0];
+    const { chest } = seen[0];
     await d.aimAt(chest, 0.015);
     await d.aimDown(true);
     await d.fireHeld(true);
     await sleep(500);
     await d.fireHeld(false);
     await d.aimDown(false);
-    const after = (await d.state()).actors[a.id];
-    dealt = Math.max(0, toughness(a) - toughness(after));
+    dealt = (await d.state()).me.damageDealt - before;
     const mag = (await d.state()).me.inventory.slots[s.me.inventory.active]?.mag;
     if (mag === 0) await d.press('KeyR');
   }
@@ -202,15 +203,26 @@ async function finishOrSpectate(page, d, sim) {
   }
   const s = await until(page, (x) => x.state === 'results' || x.state === 'spectating', { timeout: 30_000, every: 500, label: 'elimination or victory' }).catch(() => null);
   if (!s) return 'still alive';
-  if (s.state === 'spectating') return 'spectated';
-  const watch = page.locator('button:visible', { hasText: 'Spectate' }).first();
-  if ((await watch.count()) === 0) return 'match finished';
-  await watch.click();
-  await until(page, (x) => x.state === 'spectating' && x.viewedId !== 0, { label: 'spectating' });
-  const before = (await snapshot(page)).viewedId;
-  await d.press('KeyD');
-  await until(page, (x) => x.viewedId !== before, { timeout: 15_000, label: 'next contestant' }).catch(() => {});
-  return 'spectated';
+  if (s.state === 'results') {
+    const watch = page.locator('button:visible', { hasText: 'Spectate' }).first();
+    if ((await watch.count()) === 0) return 'match finished';
+    await watch.click();
+  }
+  // The game moves on by itself once the one being watched is out, which would prove
+  // nothing: only a change away from someone still in the match counts.
+  const alive = (x, id) => x.actors.find((a) => a.id === id)?.alive === true;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const from = await until(page, (x) => x.state === 'spectating' && x.viewedId !== 0 && alive(x, x.viewedId), { label: 'spectating' });
+    // With one survivor left there is nobody to switch to.
+    if (from.alive < 2) return 'spectated';
+    // The controls follow the new state on the next frame.
+    await frames(page);
+    await d.press('KeyD');
+    const after = await until(page, (x) => x.viewedId !== from.viewedId, { timeout: 15_000, label: 'next contestant' }).catch(() => null);
+    if (!after) break;
+    if (alive(after, from.viewedId)) return 'spectated';
+  }
+  return 'spectating, but cannot switch contestant';
 }
 
 async function restart(page, d) {
@@ -284,7 +296,7 @@ for (const ruleset of rulesets) {
       if (!report.damageDealt) report.problems.push('no damage was dealt');
     }
     report.end = await finishOrSpectate(page, d, match.sim);
-    if (report.end === 'still alive') report.problems.push('the match never reached spectating or a result');
+    if (report.end !== 'spectated') report.problems.push(`spectating was not shown: ${report.end}`);
     for (let i = 0; i < 2; i++) {
       report.problems.push(...(await restart(page, d)).map((p) => `restart ${i + 1}: ${p}`));
       report.restarts++;
@@ -295,6 +307,8 @@ for (const ruleset of rulesets) {
     report.problems.push(err.message.split('\n')[0]);
     await screenshot(page, `${ruleset}-failure`, 'playthrough').catch(() => {});
   } finally {
+    report.lateShaders = await lateShaders(page).catch(() => null);
+    if (report.lateShaders) report.problems.push(`${report.lateShaders} shaders compiled during play`);
     report.problems.push(...game.errors, ...game.external.map((u) => `external request: ${u}`));
     await game.close();
   }

@@ -1,14 +1,16 @@
 /**
  * Browser smoke test of the production build, with external network blocked:
- * every mode in both rulesets, drop and landing, pause and restart, the menus
- * on a controller, and a compact and a wide desktop size.
+ * every mode in both rulesets, drop and landing, pause and restart, a match
+ * started from a controller, a lost and restored graphics context, the
+ * settings screen at a compact and a wide desktop size, a browser without
+ * WebGL 2, and no shader compiled during play.
  *
  *   npm run smoke            (writes artifacts/smoke/)
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KeyboardMouse } from './lib/drive.mjs';
-import { ARTIFACTS, BTN, clickButton, openGame, pad, screenshot, sleep, snapshot, startServer, until } from './lib/harness.mjs';
+import { ARTIFACTS, BTN, clickButton, frames, lateShaders, openGame, pad, screenshot, sleep, snapshot, startServer, until } from './lib/harness.mjs';
 
 const results = [];
 async function step(name, fn) {
@@ -133,6 +135,41 @@ try {
     if (after !== t) throw new Error(`simulation ran while paused: ${t} -> ${after}`);
   });
 
+  await step('a lost graphics context pauses, recovers when restored, and nothing compiled during play', async () => {
+    // In a practice course: nothing has shown a build preview since this context was
+    // made, so the preview would compile in play if the restore had not compiled it.
+    await clickButton(page, 'Quit to menu');
+    await page.locator('button[data-ruleset="build"]:visible').click();
+    await clickButton(page, 'Practice');
+    await until(page, (s) => s.screen === 'practice', { label: 'practice menu' });
+    await page.locator('button[data-ruleset="build"]:visible').click();
+    await clickButton(page, 'Practice course');
+    await until(page, (s) => s.state === 'playing' && s.mode === 'practice', { label: 'practice' });
+    await page.evaluate(() => {
+      window.__lose = document.getElementById('game').getContext('webgl2').getExtension('WEBGL_lose_context');
+      window.__lose.loseContext();
+    });
+    await until(page, (s) => s.screen === 'pause', { label: 'pause on context loss' });
+    await page.evaluate(() => window.__lose.restoreContext());
+    await sleep(2000);
+    await clickButton(page, 'Unlimited materials');
+    await clickButton(page, 'Resume');
+    const s = await until(page, (s) => s.state === 'playing', { label: 'resume after restore' });
+    await until(page, (x) => x.time > s.time + 0.5 && x.perf.render.drawCalls > 0, { timeout: 60_000, label: 'drawing again' });
+    // A build preview, a placed wall and a shot, all first seen since the restore.
+    const d = new KeyboardMouse(page);
+    await d.buildToggle();
+    await d.wall();
+    await until(page, (x) => x.pieces.length > s.pieces.length, { timeout: 30_000, label: 'a wall built' });
+    await d.buildToggle();
+    await d.click('left');
+    await frames(page);
+    await screenshot(page, 'context-restored');
+    // Counted since the page loaded: every mode above, and this course.
+    const late = await lateShaders(page);
+    if (late) throw new Error(`${late} shaders compiled during play`);
+  });
+
   for (const [width, height] of [[1024, 640], [1920, 1080]]) {
     await step(`settings screen at ${width}x${height}`, async () => {
       await page.setViewportSize({ width, height });
@@ -145,6 +182,30 @@ try {
       await until(page, (s) => s.screen === 'home', { label: 'back home' });
     });
   }
+
+  await step('without WebGL 2 the game says why and offers a way back', async () => {
+    const noWebGL2 = () => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        return type === 'webgl2' ? null : real.call(this, type, ...rest);
+      };
+    };
+    const blank = await openGame(server.url, { init: noWebGL2, screen: 'error' });
+    try {
+      const shown = await blank.page.locator('button:visible').allInnerTexts();
+      if (!(await blank.page.locator('text=WebGL 2').first().isVisible())) throw new Error('the reason is not shown');
+      if (!shown.length) throw new Error('no recovery action');
+      // The keyboard reaches the way back as well.
+      await Promise.all([blank.page.waitForEvent('load', { timeout: 30_000 }), blank.page.keyboard.press('Enter')]);
+      await blank.page.waitForFunction(() => window.__skybreak?.snapshot().screen === 'error', null, { timeout: 60_000 });
+      // The failure itself is logged on purpose; nothing may be thrown or fetched from outside.
+      const wrong = [...blank.errors.filter((e) => e.startsWith('pageerror')), ...blank.external];
+      if (wrong.length) throw new Error(wrong.slice(0, 3).join(' | '));
+      return `error screen with ${shown.join(', ')}; Enter reloads`;
+    } finally {
+      await blank.close();
+    }
+  });
 
   await step('no console errors and no external requests', async () => {
     if (game.errors.length) throw new Error(game.errors.slice(0, 5).join(' | '));

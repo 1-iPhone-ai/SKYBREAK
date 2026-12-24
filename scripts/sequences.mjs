@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { buildIsland } from '../src/map/island.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { anglesTo, cameraOrigin, dist, DualSense, KeyboardMouse } from './lib/drive.mjs';
-import { ARTIFACTS, BTN, clickButton, openGame, pad, screenshot, sleep, snapshot, startServer, until } from './lib/harness.mjs';
+import { ARTIFACTS, BTN, clickButton, lateShaders, openGame, pad, screenshot, sleep, snapshot, startServer, until } from './lib/harness.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -552,6 +552,7 @@ try {
         steps.push({ name: 'open the course', objectives: [], result: 'FAIL', error: String(err.message), seconds: 0 });
       }
       run.errors = game.errors;
+      run.lateShaders = await lateShaders(page).catch(() => null);
       await game.close();
     }
   }
@@ -570,6 +571,6 @@ for (const ruleset of ['build', 'zero']) {
   for (const device of ['physical keyboard and mouse', 'physical DualSense or other controller', 'phone or tablet']) handsOn.push(`| ${ruleset} | ${device} | UNTESTED |`);
 }
 writeFileSync(join(ARTIFACTS, 'sequences.md'), `# Practice sequences\n\n## Automated\n\n${environment}\n\n${table.join('\n')}\n\n## Hands-on\n\n${handsOn.join('\n')}\n`);
-const failed = runs.flatMap((r) => r.steps).filter((s) => s.result !== 'PASS').length;
-console.log(`\n${runs.map((r) => `${r.ruleset}/${r.device}: ${r.objectives ?? '?'} objectives, ${r.errors.length} console errors`).join('\n')}`);
+const failed = runs.flatMap((r) => r.steps).filter((s) => s.result !== 'PASS').length + runs.filter((r) => r.lateShaders).length;
+console.log(`\n${runs.map((r) => `${r.ruleset}/${r.device}: ${r.objectives ?? '?'} objectives, ${r.errors.length} console errors, ${r.lateShaders} shaders compiled during play`).join('\n')}`);
 process.exit(failed ? 1 : 0);
