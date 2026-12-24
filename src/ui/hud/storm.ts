@@ -3,7 +3,7 @@ import { directionToCircle } from '../../sim/match/storm';
 import { wrapAngle } from '../../shared/math';
 import { h, icon, setClass, setStyle, setText, show } from '../dom';
 import { arrowIcon, stormIcon, warnIcon } from '../icons';
-import { formatClock, stormSummary } from '../logic';
+import { formatClock, formatDps, stormSummary } from '../logic';
 import type { Frame } from './frame';
 
 export class StormPanel {
@@ -58,7 +58,7 @@ export class StormPanel {
     setClass(this.el, 'is-moving', st.stage === 'close' || st.stage === 'final' || st.stage === 'closed');
     setClass(this.el, 'is-soon', st.stage === 'warn' && st.timeLeft <= 10);
     show(this.dps, st.dps > 0);
-    setText(this.dps, `${st.dps} dmg/s outside the zone`);
+    setText(this.dps, `${formatDps(st.dps)} outside the zone`);
 
     const travelling = a.move === 'transport';
     const current = storm.directionToSafety(a.pos.x, a.pos.z);
@@ -84,7 +84,7 @@ export class StormPanel {
     show(this.warning, damaging);
     if (!damaging) return;
     setText(this.warnText, st.stage === 'closed' ? 'The storm has closed' : 'Outside the safe zone');
-    const rate = `${st.dps} dmg/s`;
+    const rate = formatDps(st.dps);
     setText(this.warnSub, current && st.stage !== 'closed' ? `${Math.round(current.distance)} m to safety · ${rate}` : rate);
     show(this.warnArrow, !!current);
     if (current) setStyle(this.warnArrow, 'transform', `rotate(${wrapAngle(f.ctx.viewYaw - current.yaw).toFixed(3)}rad)`);

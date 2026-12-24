@@ -8,7 +8,7 @@ import type { MapData } from '../../map/types';
 import { h, icon, setText, show } from '../dom';
 import { glyphFor, type UiEnv } from '../env';
 import { closeIcon, pinIcon, stormIcon } from '../icons';
-import { formatClock, mapHints, stormSummary } from '../logic';
+import { formatClock, formatDps, mapHints, stormSummary } from '../logic';
 import { button, hint } from '../widgets';
 import type { Frame } from '../hud/frame';
 import { fitCanvas, MapLayers, renderMap, viewToWorld, worldToView, type MapView } from './draw';
@@ -256,7 +256,7 @@ export class FullMap {
     if (storm) {
       const s = stormSummary(storm);
       const time = s.time === null ? '' : ` ${formatClock(s.time)}`;
-      setText(this.storm, `${s.title} · ${s.timerLabel}${time}${storm.dps > 0 ? ` · ${storm.dps} dmg/s outside` : ''}`);
+      setText(this.storm, `${s.title} · ${s.timerLabel}${time}${storm.dps > 0 ? ` · ${formatDps(storm.dps)} outside` : ''}`);
     } else setText(this.storm, 'No storm in this mode');
     const me = f.viewer.pos;
     const wp = f.ctx.waypoint;

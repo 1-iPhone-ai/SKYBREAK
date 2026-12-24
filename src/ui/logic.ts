@@ -33,6 +33,11 @@ export function formatTime(seconds: number): string {
   return clockText(Math.max(0, Math.floor(seconds)));
 }
 
+/** Storm damage rate, to one decimal at most: the final ramp builds up fractions. */
+export function formatDps(dps: number): string {
+  return `${Number(dps.toFixed(1))} dmg/s`;
+}
+
 export function ordinal(n: number): string {
   const v = n % 100;
   const suffix = v >= 11 && v <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');

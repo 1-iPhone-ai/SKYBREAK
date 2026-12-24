@@ -31,6 +31,7 @@ import {
   facingQuadrant,
   footprintExit,
   formatClock,
+  formatDps,
   formatTime,
   headingDeg,
   interactControl,
@@ -79,6 +80,9 @@ describe('formatting', () => {
     expect(formatClock(60)).toBe('1:00');
     expect(formatTime(59.9)).toBe('0:59');
     expect(formatTime(125)).toBe('2:05');
+    expect(formatDps(1.5)).toBe('1.5 dmg/s');
+    expect(formatDps(10 + 1.2 * (47 / 60))).toBe('10.9 dmg/s');
+    expect(formatDps(8)).toBe('8 dmg/s');
   });
 
   it('writes ordinals', () => {
