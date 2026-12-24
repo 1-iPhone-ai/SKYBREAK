@@ -18,6 +18,8 @@ const KEEN = 0.55;
 const SHY = 0.5;
 /** Seconds of walking away after last noticing a stranger. */
 const AVOID_FOR = 8;
+/** Seconds after a patient wait before another. */
+const PATIENCE_REST = 8;
 
 /** Where a contact's eyes would be. */
 const eyeAt = (c: Contact): Vec3 => v3(c.pos.x, c.pos.y + c.height - 0.2, c.pos.z);
@@ -480,7 +482,7 @@ export class HuntGoal implements Goal {
   readonly name = 'hunt';
   reason = '';
   private at: Vec3 | null = null;
-  private waitUntil = 0;
+  private waitUntil = -Infinity;
   private quarry: number | null = null;
 
   score(bot: Bot, frame: Frame): number {
@@ -505,10 +507,11 @@ export class HuntGoal implements Goal {
       quarry = c.id;
       this.reason = c.seenAt > -Infinity ? 'going after where I last saw someone' : 'investigating a noise';
     }
-    // Patience starts afresh with each new quarry, judged once all have been weighed.
+    // A new quarry, judged once all have been weighed, is worth a wait, but not straight after
+    // the last one: in a crowd, fresh noises would keep a patient bot crouched in one spot.
     if (quarry !== null && quarry !== this.quarry) {
       this.quarry = quarry;
-      this.waitUntil = p.patience > 0.6 ? frame.time + p.patience * 6 : 0;
+      if (frame.time > this.waitUntil + PATIENCE_REST) this.waitUntil = p.patience > 0.6 ? frame.time + p.patience * 6 : -Infinity;
     }
     const racket = bot.senses.racket;
     if (racket && frame.time - racket.time < 6) {

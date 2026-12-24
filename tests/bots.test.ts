@@ -4,7 +4,7 @@ import { createBots, type BotController, type BotOptions } from '../src/bots';
 import { drive } from '../src/bots/body';
 import { Bot } from '../src/bots/bot';
 import { newIntent } from '../src/bots/frame';
-import { HealGoal } from '../src/bots/goals/combat';
+import { HealGoal, HuntGoal } from '../src/bots/goals/combat';
 import { dealDrops } from '../src/bots/goals/airborne';
 import { LootGoal } from '../src/bots/goals/loot';
 import { StormGoal } from '../src/bots/goals/rotate';
@@ -449,6 +449,30 @@ function match(ruleset: Ruleset, seconds: number, seed = 1) {
 }
 
 const state = (sim: Sim) => sim.actors.map((a) => [a.pos.x, a.pos.y, a.pos.z, a.yaw, a.health, a.armor, a.alive, a.stats.damageDealt]);
+
+describe('patience', () => {
+  it('waits for a new quarry, but not again straight away for the next one', () => {
+    const sim = makeSim();
+    giveContent(sim, sim.actor(0), weaponStack('carbine'));
+    const bot = new Bot(sim, 0, SKILLS.normal, new Rng(1), v3());
+    Object.assign(bot.personality, { patience: 0.9, aggression: 0.9 });
+    const hunt = new HuntGoal();
+    /** Scores and acts once with a lone unseen contact 25 m off; true if the bot settles to wait. */
+    const waits = (id: number, time: number): boolean => {
+      bot.senses.contacts.clear();
+      const pos = v3(sim.actor(0).pos.x + 25, 0, 0);
+      bot.senses.contacts.set(id, { id, pos, vel: v3(), height: 1.8, visible: false, seenAt: -Infinity, updatedAt: time, noise: 0, searched: false, knownAt: time, hurtMeAt: -Infinity, dealt: 0 });
+      const frame = { sim, tick: 0, time, arena: null, paths: 1 };
+      expect(hunt.score(bot, frame)).toBeGreaterThan(0);
+      const intent = newIntent();
+      hunt.act(bot, frame, intent);
+      return intent.crouch;
+    };
+    expect(waits(1, 10)).toBe(true);
+    expect(waits(2, 17)).toBe(false); // the first wait has just run out
+    expect(waits(3, 30)).toBe(true); // long enough since
+  });
+});
 
 describe('storm routes', () => {
   it('sends the cautious round by the permanent way even when one search is all a tick allows', () => {
