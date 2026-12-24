@@ -261,6 +261,14 @@ describe('sliding', () => {
     expect(down.a.pos.y).toBeCloseTo(grade * down.a.pos.z, 1);
   });
 
+  it('gains speed on a gentle slope too, such as the run-up on the practice course', () => {
+    const s = slideFrom({ height: (_x, z) => 0.15 * z }, at(0, 0, 30)); // 8.5 degrees
+    const entry = speed(s.a);
+    s.drive(seconds(0.6), () => ({ crouchHeld: true }));
+    expect(s.a.move).toBe('slide');
+    expect(speed(s.a)).toBeGreaterThan(entry + 0.5);
+  });
+
   it('steers only within its turn rate', () => {
     const s = slideFrom({}, at(0, 0, 30), sprinting);
     s.drive(seconds(0.5), () => ({ moveX: 1, crouchHeld: true }));

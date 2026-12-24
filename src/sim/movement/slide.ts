@@ -1,5 +1,5 @@
 /** Momentum slides: entry boost, slope physics, limited steering and their exits. */
-import { clamp, clone, forwardXZ } from '../../shared/math';
+import { clamp, clone, forwardXZ, lerp } from '../../shared/math';
 import { MOVEMENT } from '../tuning';
 import type { Actor, ActorCommand, MoveState } from '../types';
 import type { World } from '../world/world';
@@ -123,9 +123,12 @@ export function stepSlide(tick: Tick): MoveState | null {
   const dirX = speed > 1e-6 ? actor.vel.x / speed : facing.x;
   const dirZ = speed > 1e-6 ? actor.vel.z / speed : facing.z;
   const grade = slopeAlong(world, actor, dirX, dirZ);
-  // Gravity along the incline (negative grade is downhill) against friction.
+  // Gravity along the incline (negative grade is downhill) against friction, which eases off
+  // downhill so that a gentle slope adds speed as well as a steep one.
   const pull = (MOVEMENT.gravity * MOVEMENT.slideSlopeFactor * grade) / Math.hypot(1, grade);
-  const next = clamp(speed - (pull + MOVEMENT.slideFriction) * dt, 0, MOVEMENT.slideMaxSpeed);
+  const downhill = clamp(-grade / MOVEMENT.slideDownhillGrade, 0, 1);
+  const friction = lerp(MOVEMENT.slideFriction, MOVEMENT.slideDownhillFriction, downhill);
+  const next = clamp(speed - (pull + friction) * dt, 0, MOVEMENT.slideMaxSpeed);
   const dir = steer(dirX, dirZ, wish, MOVEMENT.slideSteerRate * dt);
   actor.vel.x = dir.x * next;
   actor.vel.z = dir.z * next;

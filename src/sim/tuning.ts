@@ -57,6 +57,9 @@ export const MOVEMENT = {
   slideBoost: 1.6,
   slideMaxSpeed: 11.5,
   slideFriction: 5.0,
+  /** Friction once the ground falls by `slideDownhillGrade` (rise per metre); it eases in from flat. */
+  slideDownhillFriction: 1.2,
+  slideDownhillGrade: 0.08,
   /** Multiplier on gravity's along-slope component while sliding. */
   slideSlopeFactor: 0.9,
   slideEndSpeed: 2.9,
