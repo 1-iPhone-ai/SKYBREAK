@@ -13,12 +13,30 @@
       html, body { margin: 0; height: 100%; overflow: hidden; background: #0a2b33; }
       #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
       #ui { position: fixed; inset: 0; }
+      #boot { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; color: #e9dfc7; font: 18px system-ui, sans-serif; text-align: center; padding: 0 24px; }
+      #boot button { font: inherit; padding: 8px 24px; }
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
     <div id="ui"></div>
     <noscript>%GAME_TITLE% needs JavaScript.</noscript>
+    <!-- Shown until the game's own loading screen takes over, or if it never can. -->
+    <div id="boot" role="status"><span>Loading %GAME_TITLE%…</span><button type="button" hidden>Reload</button></div>
+    <script>
+      (function () {
+        function stuck(text) {
+          var boot = document.getElementById('boot');
+          if (!boot) return;
+          boot.querySelector('span').textContent = text;
+          var button = boot.querySelector('button');
+          button.hidden = false;
+          button.onclick = function () { location.reload(); };
+        }
+        window.addEventListener('error', function () { stuck('The game could not load.'); }, true);
+        setTimeout(function () { stuck('Still loading. If nothing happens, reload.'); }, 20000);
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

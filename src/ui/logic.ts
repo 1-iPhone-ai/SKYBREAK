@@ -437,6 +437,15 @@ export function buildHints(mode: 'build' | 'edit', input: Glyphs, settings: Pick
 }
 
 /**
+ * The actions whose controls a practice step shows. Without quick build a piece
+ * key only selects on keyboard and mouse, so the click that places it is added.
+ */
+export function objectiveActions(actions: readonly InputAction[], device: ReturnType<InputSystem['device']>, settings: Pick<Settings, 'quickBuild'>): InputAction[] {
+  const clicksToPlace = device === 'kbm' && !settings.quickBuild.kbm && actions.some((a) => a === 'wall' || a === 'floor' || a === 'ramp' || a === 'roof');
+  return clicksToPlace ? [...actions, 'place'] : [...actions];
+}
+
+/**
  * The control on the interaction prompt. Build mode has its own map (Square
  * repairs there on a pad), so the combat button is never borrowed: with no
  * control to interact with, the prompt says to leave Build first.

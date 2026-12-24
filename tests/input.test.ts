@@ -616,6 +616,7 @@ describe('devices', () => {
     rig.mouse(0, false);
     expect(rig.tick().buildHold).toBe('wall');
     expect(rig.tick().buildHold).toBeNull();
+    rig.settings.quickBuild.kbm = true;
     rig.key('KeyX', true);
     rig.key('KeyX', false);
     cmd = rig.tick();
@@ -877,6 +878,9 @@ describe('menus', () => {
 describe('building', () => {
   it('flags quick build per device and keeps preview-first available', () => {
     const rig = new Rig();
+    // Preview-first is what a new player gets; quick build is the option.
+    expect(rig.settings.quickBuild).toEqual({ kbm: false, gamepad: false });
+    rig.settings.quickBuild.kbm = true;
     rig.to('build');
     rig.key('KeyB', true);
     let cmd = rig.tick();

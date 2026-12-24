@@ -3476,6 +3476,15 @@
   }
 }
 
+/* A HUD scaled up in a small window: shorter bars and compass keep the groups apart. */
+.sb-tight .sb-bar {
+  grid-template-columns: 1.3em 7em 2.3em;
+}
+
+.sb-tight .sb-tc {
+  width: min(36em, 40vw);
+}
+
 /* ------------------------------------------------------------------ touch */
 
 /* index.html draws under notches, so menus and overlays keep clear of them. */

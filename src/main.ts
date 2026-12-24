@@ -1,6 +1,7 @@
 import { App } from './app/app';
 import { GAME_TITLE } from './config';
 
+document.getElementById('boot')?.remove();
 document.title = GAME_TITLE;
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const root = document.getElementById('ui') as HTMLElement;

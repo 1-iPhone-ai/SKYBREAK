@@ -410,11 +410,14 @@ class UiRoot implements Ui, UiEnv {
     this.height = ht;
     const s = this.prefs;
     const base = Math.min(22, Math.max(12, Math.min(ht / 68, w / 115)));
-    this.unit = Math.min(base * s.hudScale, Math.max(8.4, Math.min(ht / 40, w / 70)));
+    // Small windows cap the unit so the HUD fits; a larger HUD setting still raises the cap some way.
+    this.unit = Math.min(base * s.hudScale, Math.max(8.4, Math.min(ht / 40, w / 70)) * Math.max(1, Math.sqrt(s.hudScale)));
     const menu = Math.min(22, Math.max(13, Math.min(ht / 62, w / 95)));
     this.container.style.setProperty('--sb-u', `${this.unit.toFixed(2)}px`);
     this.container.style.setProperty('--sb-m', `${menu.toFixed(2)}px`);
     setClass(this.container, 'sb-reduced', s.reducedMotion);
+    // About 65 units of width hold the health bars beside the centred hotbar.
+    setClass(this.container, 'sb-tight', this.unit * 65 > w);
   };
 
   private readonly onKey = (e: KeyboardEvent): void => {

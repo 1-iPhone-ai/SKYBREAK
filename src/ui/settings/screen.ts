@@ -1,3 +1,4 @@
+import { bindingKey } from '../../input/bindings';
 import { defaultSettings, type Settings } from '../../app/settings';
 import type { BindingContext, BindingRow, UiAction } from '../../input/types';
 import { h, setText, show } from '../dom';
@@ -237,10 +238,11 @@ export class SettingsScreen implements ScreenView {
       this.env.input.cancelCapture();
       this.finishCapture(token, { ok: false }, append);
     }, CAPTURE_TIMEOUT_MS);
-    this.env.input.capture(device, context, row.action, (result) => this.finishCapture(token, result, append), { append });
+    const key = device === 'kbm' ? bindingKey(context, row.action) : null;
+    this.env.input.capture(device, context, row.action, (result) => this.finishCapture(token, result, append, key), { append });
   }
 
-  private finishCapture(token: number, result: { ok: boolean; conflict?: string }, append: boolean): void {
+  private finishCapture(token: number, result: { ok: boolean; conflict?: string }, append: boolean, key: string | null = null): void {
     if (token !== this.captureToken || !this.capturingNow) return;
     this.closeCapture();
     this.quietUntil = performance.now() + 250;
@@ -249,6 +251,10 @@ export class SettingsScreen implements ScreenView {
     const moved = append ? 'Taken from' : 'Swapped with';
     if (result.ok) setText(this.message, result.conflict ? `${saved}. ${moved} ${result.conflict}.` : `${saved}.`);
     else setText(this.message, result.conflict ? `Not bound: already used by ${result.conflict}.` : 'Binding unchanged.');
+    // A page cannot cancel Ctrl+W, Ctrl+T or Ctrl+N, so say so where Ctrl is bound.
+    if (result.ok && key && this.env.settings().keyBindings[key]?.some((c) => c.startsWith('Control'))) {
+      this.message.append(' Ctrl with W, T or N is a browser shortcut the game cannot block: it can close the tab mid-match.');
+    }
     if (result.ok) this.env.commitSettings();
     else if (result.conflict) this.env.callbacks.sound('error');
     this.controls?.refresh();

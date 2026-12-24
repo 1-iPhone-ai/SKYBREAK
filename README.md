@@ -96,7 +96,7 @@ you never jump, you are put off where an idle glide still reaches dry land.
 | --- | --- | --- |
 | Enter or leave Build | F | Tap Circle |
 | Wall / floor / ramp / roof | Z / X / B / T | R2 / R1 / L2 / L1 |
-| Place | Left mouse (hold to keep placing) | The piece button: press to preview, release to place |
+| Place | Left mouse, after picking the piece (hold to keep placing) | The piece button: press to preview, release to place |
 | Rotate / repair | R / H | Triangle / Square |
 | Dismantle | Hold G | Hold D-pad down |
 | Edit your piece | G in combat, tap G in Build | Hold Circle |

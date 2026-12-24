@@ -194,9 +194,15 @@ export class KeyboardMouse extends Driver {
   crouchOn = () => this.key('KeyC', true);
   crouchOff = () => this.key('KeyC', false);
   buildToggle = () => this.press('KeyF');
-  /** Quick build is on for keyboard and mouse: the press places. */
-  wall = () => this.press('KeyZ');
-  ramp = () => this.press('KeyB');
+  /** Preview-first: the key picks the piece, the click places it. */
+  wall = async () => {
+    await this.press('KeyZ');
+    await this.click('left');
+  };
+  ramp = async () => {
+    await this.press('KeyB');
+    await this.click('left');
+  };
   edit = () => this.press('KeyG');
   editSelect = () => this.click('left');
   editConfirm = () => this.press('KeyG');

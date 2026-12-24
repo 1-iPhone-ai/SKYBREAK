@@ -76,7 +76,7 @@ export function defaultSettings(): Settings {
     sprintMode: { kbm: 'hold', gamepad: 'toggle' },
     crouchMode: { kbm: 'hold', gamepad: 'toggle' },
     autoSprint: false,
-    quickBuild: { kbm: true, gamepad: false },
+    quickBuild: { kbm: false, gamepad: false },
     confirmOnRelease: { kbm: false, gamepad: false },
     invertY: { kbm: false, gamepad: false },
     mouseSensitivity: 1,

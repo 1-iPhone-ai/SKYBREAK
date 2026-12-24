@@ -23,6 +23,7 @@ import { ResultsScreen } from '../src/ui/screens/results';
 import {
   actionContext,
   buildHints,
+  objectiveActions,
   cardinal,
   countdownFraction,
   cycleValue,
@@ -370,6 +371,15 @@ describe('key hints', () => {
     expect(edit(inputOn('kbm'))).toBe('Edit');
     expect(inputOn('gamepad').needsHold('edit', 'combat')).toBe(true);
     expect(inputOn('gamepad').needsHold('buildToggle', 'combat')).toBe(false);
+  });
+
+  it('shows the placing click on keyboard unless quick build places on the key', () => {
+    const settings = defaultSettings();
+    expect(objectiveActions(['buildToggle', 'wall'], 'kbm', settings)).toEqual(['buildToggle', 'wall', 'place']);
+    expect(objectiveActions(['buildToggle', 'wall'], 'gamepad', settings)).toEqual(['buildToggle', 'wall']);
+    expect(objectiveActions(['jump'], 'kbm', settings)).toEqual(['jump']);
+    settings.quickBuild.kbm = true;
+    expect(objectiveActions(['buildToggle', 'ramp'], 'kbm', settings)).toEqual(['buildToggle', 'ramp']);
   });
 
   it('mentions release only for a device that confirms edits on release', () => {

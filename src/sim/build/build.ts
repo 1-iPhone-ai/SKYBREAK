@@ -563,7 +563,8 @@ function stepPlacing(sim: Sim, actor: Actor, cmd: ActorCommand, dt: number): voi
     // A quick press is this hold's placement even if refused: its release never places.
     b.placedThisHold = cmd.quickBuild;
     b.lastPlacedKey = null;
-    b.repeatTimer = cmd.quickBuild ? BUILD.repeatInterval : BUILD.repeatDelay;
+    // The same pause before repeating either way, so one tap is one piece.
+    b.repeatTimer = BUILD.repeatDelay;
     if (cmd.quickBuild) attempt(sim, actor, held, true);
     return;
   }

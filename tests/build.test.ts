@@ -394,6 +394,23 @@ describe('place controls', () => {
     expect(pieces(sim)).toHaveLength(1);
   });
 
+  it('places once for a tap held a quarter of a second while moving', () => {
+    for (const quickBuild of [false, true]) {
+      const sim = arena();
+      const a = sim.actor(0);
+      enterBuild(sim);
+      const events: GameEvent[] = [];
+      for (let i = 0; i < 15; i++) {
+        // Running forward, so the targeted cell changes under the press.
+        sim.placeActor(a, v3(2, 0, 2 - i * 0.6), 0);
+        events.push(...tick(sim, { buildHold: 'floor', quickBuild }));
+      }
+      events.push(...tick(sim, { quickBuild }));
+      expect(ofType(events, 'build'), `quick ${quickBuild}`).toHaveLength(1);
+      expect(a.inventory.salvage).toBe(START_SALVAGE - BUILD.cost.floor);
+    }
+  });
+
   it('quick build places on press and never again on release', () => {
     const sim = arena();
     enterBuild(sim);

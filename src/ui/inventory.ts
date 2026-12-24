@@ -10,7 +10,7 @@ import { h, icon, setClass, setHtml, setStyle, setText, show } from './dom';
 import { glyphFor, type UiEnv } from './env';
 import type { Frame } from './hud/frame';
 import { itemIcon } from './hud/hotbar';
-import { ammoIcon, closeIcon, salvageIcon } from './icons';
+import { ammoIcon, salvageIcon } from './icons';
 import { itemDetails, itemName } from './text';
 import { button, glyph } from './widgets';
 
@@ -36,6 +36,7 @@ export class InventoryOverlay {
   private readonly moveKey = glyph('');
   private readonly splitKey = glyph('');
   private readonly dropKey = glyph('');
+  private readonly closeKey = glyph('');
   private readonly ops: InventoryOp[] = [];
   private slots: (ItemStack | null)[] = [];
   private selected = 0;
@@ -60,7 +61,7 @@ export class InventoryOverlay {
     this.move = button(['Move', this.moveKey], () => this.toggleMove(), { class: 'sb-btn sb-btn-small' });
     this.split = button(['Split', this.splitKey], () => this.splitSelected(), { class: 'sb-btn sb-btn-small' });
     this.drop = button(['Drop', this.dropKey], () => this.dropSelected(), { class: 'sb-btn sb-btn-small' });
-    const closeButton = button([icon(closeIcon()), 'Close'], close, { class: 'sb-btn sb-btn-small', sound: 'back' });
+    const closeButton = button(['Close', this.closeKey], close, { class: 'sb-btn sb-btn-small', sound: 'back' });
     this.el = h(
       'div',
       { class: 'sb-overlay sb-inventory sb-dim', attrs: { role: 'dialog', 'aria-label': 'Inventory' } },
@@ -231,6 +232,7 @@ export class InventoryOverlay {
       [this.moveKey, 'moveItem'],
       [this.splitKey, 'splitStack'],
       [this.dropKey, 'dropItem'],
+      [this.closeKey, 'uiBack'],
     ] as const) {
       const label = touch ? '' : glyphFor(input, action, 'inventory');
       setText(el, label);
