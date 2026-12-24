@@ -1,6 +1,6 @@
 import { GAME_TITLE, GAME_VERSION } from '../../config';
 import type { Ruleset } from '../../sim/types';
-import { h, setClass, setText } from '../dom';
+import { h, setClass, setText, show } from '../dom';
 import { glyphFor, type ScreenView, type UiEnv } from '../env';
 import { emblem } from '../icons';
 import { button, glyph } from '../widgets';
@@ -64,6 +64,9 @@ export class HomeScreen implements ScreenView {
   private readonly cards;
   private readonly meta = h('p', 'sb-home-meta');
   private readonly hints;
+  private readonly noticeText = h('p', 'sb-notice-text');
+  private readonly notice = h('div', { class: 'sb-notice', attrs: { role: 'status' } });
+  private retry: (() => void) | null = null;
 
   constructor(private readonly env: UiEnv) {
     this.cards = modeCards(env);
@@ -71,6 +74,8 @@ export class HomeScreen implements ScreenView {
     this.play = button([h('span', { class: 'sb-play-label', text: 'Play' })], () => env.callbacks.startSolo(env.ruleset()), { class: 'sb-btn sb-btn-primary sb-play' });
     const practice = button('Practice', () => env.go('practice'), { class: 'sb-btn sb-btn-wide' });
     const settings = button('Settings', () => env.go('settings'), { class: 'sb-btn sb-btn-wide' });
+    this.notice.append(this.noticeText, button('Retry', () => this.retry?.(), { class: 'sb-btn' }));
+    show(this.notice, false);
     this.el = h(
       'section',
       'sb-screen sb-home',
@@ -89,9 +94,16 @@ export class HomeScreen implements ScreenView {
         this.meta,
         h('div', 'sb-home-actions', practice, settings),
         h('p', { class: 'sb-briefing', text: 'Towerfall: break a wind mast’s brace and it crashes down into a new bridge.' }),
+        this.notice,
       ),
       h('footer', 'sb-footer', this.hints.el, h('span', { class: 'sb-version', text: `v${GAME_VERSION}` })),
     );
+  }
+
+  setNotice(text: string, retry: () => void): void {
+    this.retry = retry;
+    setText(this.noticeText, text);
+    show(this.notice, true);
   }
 
   show(): void {

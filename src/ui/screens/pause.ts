@@ -1,3 +1,4 @@
+import type { PracticeSection } from '../../modes/types';
 import type { GameModeKind, Ruleset } from '../../sim/types';
 import { h, setText, show } from '../dom';
 import type { ScreenView, UiEnv } from '../env';
@@ -11,11 +12,14 @@ export class PauseScreen implements ScreenView {
   private readonly rematch: HTMLButtonElement;
   private readonly materials: HTMLButtonElement;
   private unlimited: boolean | undefined;
+  private readonly sections = h('div', 'sb-sections');
+  private sectionKey = '';
   private readonly prompt = h('p', 'sb-sub sb-pause-prompt');
   private readonly badge = h('span', 'sb-badge');
   private readonly hints;
   private kind: GameModeKind = 'solo';
   private ruleset: Ruleset = 'build';
+  private readonly env: UiEnv;
 
   constructor(env: UiEnv) {
     this.hints = menuHints(env);
@@ -28,6 +32,8 @@ export class PauseScreen implements ScreenView {
       this.setUnlimited(!this.unlimited);
     }, { class: 'sb-btn sb-btn-wide' });
     show(this.materials, false);
+    show(this.sections, false);
+    this.env = env;
     this.el = h(
       'section',
       'sb-screen sb-pause sb-dim',
@@ -41,6 +47,7 @@ export class PauseScreen implements ScreenView {
         button('Settings', () => env.go('settings'), { class: 'sb-btn sb-btn-wide' }),
         this.restart,
         this.rematch,
+        this.sections,
         this.materials,
         button('Quit to menu', () => env.callbacks.quitToHome(), { class: 'sb-btn sb-btn-wide sb-btn-quiet', sound: 'back' }),
         this.hints.el,
@@ -57,6 +64,17 @@ export class PauseScreen implements ScreenView {
     this.unlimited = unlimited;
     show(this.materials, unlimited !== undefined);
     setText(this.materials, `Unlimited materials: ${unlimited ? 'On' : 'Off'}`);
+  }
+
+  setSections(sections: readonly PracticeSection[] | undefined): void {
+    const key = sections?.map((s) => s.id).join() ?? '';
+    if (key === this.sectionKey) return;
+    this.sectionKey = key;
+    show(this.sections, !!sections?.length);
+    this.sections.replaceChildren(
+      h('h2', { class: 'sb-label', text: 'Jump to' }),
+      ...(sections ?? []).map((s) => button(s.label, () => this.env.callbacks.startSection?.(s.id), { class: 'sb-btn sb-btn-wide sb-btn-section' })),
+    );
   }
 
   setPrompt(text: string): void {

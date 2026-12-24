@@ -259,6 +259,7 @@ class UiRoot implements Ui, UiEnv {
     this.drill = ctx.mode.drill;
     this.pause.setContext(ctx.mode.kind, ctx.sim.ruleset);
     this.pause.setUnlimited(ctx.unlimited);
+    this.pause.setSections(ctx.sections);
     if (this.current === 'results') this.results.refresh(this.drill);
     if (this.current !== 'hud') return;
     const f = this.frame(ctx, dt);
@@ -368,6 +369,10 @@ class UiRoot implements Ui, UiEnv {
   showError(title: string, message: string, retry?: () => void): void {
     this.error.render(title, message, retry);
     this.show('error');
+  }
+
+  setNotice(text: string, retry: () => void): void {
+    this.home.setNotice(text, retry);
   }
 
   setLoading(progress: number, text: string): void {

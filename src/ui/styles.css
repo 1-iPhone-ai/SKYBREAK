@@ -2594,6 +2594,8 @@
 
 .sb-hint-line {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 1.1em;
   padding: 0.28em 0.85em;
   border-radius: 0.35em;
@@ -3831,4 +3833,35 @@
 
 .sb-reduced .sb-flash {
   animation: sb-flash 0.6s steps(1, end) !important;
+}
+
+/* Practice course sections in the pause menu */
+.sb-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+
+.sb-sections .sb-label {
+  margin: 0.2em 0 0;
+}
+
+.sb-btn-section {
+  font-size: 0.85em;
+}
+
+/* A problem that does not stop play, such as sounds that failed to load. */
+.sb-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.6em 0.8em;
+  border: 1px solid rgba(255, 190, 90, 0.55);
+  border-radius: 0.4em;
+  background: rgba(60, 40, 10, 0.75);
+  font-size: 0.85em;
+}
+
+.sb-notice-text {
+  margin: 0;
 }

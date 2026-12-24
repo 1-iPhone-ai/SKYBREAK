@@ -31,6 +31,12 @@ export interface ModeHud {
   banner: string | null;
 }
 
+/** A part of the practice course that can be jumped to and repeated. */
+export interface PracticeSection {
+  id: string;
+  label: string;
+}
+
 /** Things a mode asks the app to do (it cannot rebuild itself). */
 export type ModeRequest = { type: 'restart'; newSeed: boolean } | { type: 'switchRuleset'; ruleset: Ruleset };
 
@@ -50,6 +56,9 @@ export interface ModeController {
   readonly unlimited?: boolean;
   /** Build practice only. */
   setUnlimited?(on: boolean): void;
+  /** Practice course only. */
+  readonly sections?: readonly PracticeSection[];
+  startSection?(id: string): void;
   botDebug(actorId: number): BotDebug | null;
   botStats(): { thinkMs: number; pathQueries: number; pathMs: number };
 }

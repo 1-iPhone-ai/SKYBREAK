@@ -2,7 +2,7 @@
 import type { Settings } from '../app/settings';
 import type { BotDebug } from '../bots/types';
 import type { InputSystem, UiAction } from '../input/types';
-import type { ModeHud } from '../modes/types';
+import type { ModeHud, PracticeSection } from '../modes/types';
 import type { RenderStats } from '../render/types';
 import type { Vec3 } from '../shared/math';
 import type { GameEvent } from '../sim/events';
@@ -29,6 +29,8 @@ export interface UiCallbacks {
   setWaypoint?(pos: Vec3 | null): void;
   /** Build practice only: turn free construction on or off. */
   setUnlimited?(on: boolean): void;
+  /** Practice course only: jump to a section and carry on playing. */
+  startSection?(id: string): void;
 }
 
 export interface PerfInfo {
@@ -61,6 +63,8 @@ export interface HudContext {
   perf: PerfInfo | null;
   /** Set only where free construction can be toggled (Build practice). */
   unlimited?: boolean;
+  /** Practice course sections offered in the pause menu. */
+  sections?: readonly PracticeSection[];
 }
 
 export interface ResultsReport {
@@ -92,6 +96,8 @@ export interface Ui {
   takeInventoryOps(): InventoryOp[];
   showResults(r: ResultsReport): void;
   showError(title: string, message: string, retry?: () => void): void;
+  /** A non-blocking problem shown on the home screen, with a way to try again. */
+  setNotice(text: string, retry: () => void): void;
   setLoading(progress: number, text: string): void;
   applySettings(s: Settings): void;
   /** Resume requires a click when pointer lock is needed. */

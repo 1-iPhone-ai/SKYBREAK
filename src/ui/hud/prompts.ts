@@ -4,7 +4,8 @@
  */
 import { describePrompt, type InteractionPrompt } from '../../sim/loot/loot';
 import { canExitFlight } from '../../sim/match/flight';
-import { RARITY, TOWER } from '../../sim/tuning';
+import { heightAboveGround } from '../../sim/movement/physics';
+import { MOVEMENT, RARITY, TOWER } from '../../sim/tuning';
 import { wrapAngle, yawFromDir } from '../../shared/math';
 import type { InputAction } from '../../input/types';
 import { h, icon, pulse, setClass, setStyle, setText, show } from '../dom';
@@ -25,6 +26,9 @@ const VERB: Record<InteractionPrompt['action'], string> = {
   door: '',
   switch: '',
 };
+
+/** Height over the ground or water below, in 5 m steps so the line is not rewritten every frame. */
+const altitude = (f: Frame) => Math.max(0, Math.round(heightAboveGround(f.sim.world, f.viewer.pos) / 5) * 5);
 
 /** Where to stand relative to a heading, as a CSS rotation. */
 const rotation = (viewYaw: number, dx: number, dz: number) => `rotate(${wrapAngle(viewYaw - yawFromDir(dx, dz)).toFixed(3)}rad)`;
@@ -197,11 +201,15 @@ export class Prompts {
         parts.push([key('map'), 'Map and waypoint']);
       } else if (a.move === 'freefall') {
         parts = [
+          ['', `${altitude(f)} m up · wingsuit opens itself at ${MOVEMENT.autoDeployAgl} m`],
           [key('jump'), 'Deploy wingsuit'],
           ['', 'Look down and push forward to dive'],
         ];
       } else if (a.move === 'glide') {
-        parts = [['', 'Push forward and look down to dive · pull back to brake']];
+        parts = [
+          ['', `${altitude(f)} m up`],
+          ['', 'Push forward and look down to dive · pull back to brake'],
+        ];
       } else if (a.move === 'air' && a.deployWindow > 0 && a.inUpdraft) {
         parts = [[key('jump'), 'Open wingsuit']];
       } else if (a.move === 'swim') {
