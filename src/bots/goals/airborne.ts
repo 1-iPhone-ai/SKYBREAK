@@ -1,10 +1,37 @@
 /** Dropping from the ship, steering the wingsuit and getting out from under a falling tower. */
 import { clamp, distXZ, forwardXZ, v3, yawFromDir, type Vec3 } from '../../shared/math';
+import type { Rng } from '../../shared/rng';
 import { canExitFlight } from '../../sim/match/flight';
+import type { Sim } from '../../sim/sim';
 import type { Bot } from '../bot';
 import type { Frame, Intent } from '../frame';
 import { footing } from '../spatial';
 import type { Goal } from './goal';
+
+/**
+ * Where each bot of a lobby means to drop, dealt before anyone acts: supply
+ * points with room between them, so no bot needs to learn another's plans.
+ */
+export function dealDrops(sim: Sim, count: number, rng: Rng): Vec3[] {
+  const supplies = [...sim.map.caches, ...sim.map.lootSpots];
+  const dealt: Vec3[] = [];
+  while (dealt.length < count) {
+    // A few points across the landmarks and the wilds; take the one with the most room.
+    let goal = v3(rng.float(-60, 60), sim.world.terrain.heightAt(0, 0), rng.float(-60, 60));
+    let room = -1;
+    for (let i = 0; i < 14 && supplies.length > 0; i++) {
+      const mark = sim.map.landmarks.length > 0 && rng.chance(0.45) ? rng.pick(sim.map.landmarks) : null;
+      const near = mark ? supplies.filter((s) => distXZ(s, mark) <= mark.radius) : supplies;
+      const spot = rng.pick(near.length > 0 ? near : supplies);
+      const space = Math.min(170, ...dealt.map((d) => distXZ(spot, d))) + rng.float(0, 30);
+      if (space <= room) continue;
+      room = space;
+      goal = v3(spot.x, spot.y, spot.z);
+    }
+    dealt.push(goal);
+  }
+  return dealt;
+}
 
 /** Ship jump, freefall and glide, including glides off a tower. */
 export class DropGoal implements Goal {
@@ -86,21 +113,7 @@ export class DropGoal implements Goal {
       return v3(actor.pos.x, sim.world.terrain.heightAt(actor.pos.x, actor.pos.z), actor.pos.z);
     }
 
-    // A few supply points across the landmarks and the wilds; take the one with
-    // the most room from where others have been seen heading.
-    const supplies = [...sim.map.caches, ...sim.map.lootSpots];
-    let goal = v3(rng.float(-60, 60), sim.world.terrain.heightAt(0, 0), rng.float(-60, 60));
-    let room = -1;
-    for (let i = 0; i < 14 && supplies.length > 0; i++) {
-      const mark = sim.map.landmarks.length > 0 && rng.chance(0.45) ? rng.pick(sim.map.landmarks) : null;
-      const near = mark ? supplies.filter((s) => distXZ(s, mark) <= mark.radius) : supplies;
-      const spot = rng.pick(near.length > 0 ? near : supplies);
-      const space = Math.min(170, ...bot.claims.map((c) => distXZ(spot, c))) + rng.float(0, 30);
-      if (space <= room) continue;
-      room = space;
-      goal = v3(spot.x, spot.y, spot.z);
-    }
-    bot.claims.push(goal);
+    const goal = bot.dropSpot;
     const mark = sim.map.landmarks.find((m) => distXZ(goal, m) <= m.radius);
     this.reason = `dropping at ${mark?.name ?? 'the wilds'}`;
 

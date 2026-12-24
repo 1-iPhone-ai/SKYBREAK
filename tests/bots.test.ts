@@ -1,9 +1,17 @@
 /** Bot AI: what bots may know, how fast they act, and whole headless matches. */
 import { describe, expect, it } from 'vitest';
 import { createBots, type BotController, type BotOptions } from '../src/bots';
+import { drive } from '../src/bots/body';
+import { Bot } from '../src/bots/bot';
+import { newIntent } from '../src/bots/frame';
+import { HealGoal } from '../src/bots/goals/combat';
+import { LootGoal } from '../src/bots/goals/loot';
+import { rideLift } from '../src/bots/goals/towers';
 import { SKILLS } from '../src/bots/profile';
+import { Travel } from '../src/bots/travel';
 import { buildIsland } from '../src/map/island';
-import { distXZ, v3, wrapAngle } from '../src/shared/math';
+import { distXZ, v3, wrapAngle, type Vec3 } from '../src/shared/math';
+import { Rng } from '../src/shared/rng';
 import type { GameEvent } from '../src/sim/events';
 import { giveContent, weaponStack } from '../src/sim/combat/inventory';
 import { Sim } from '../src/sim/sim';
@@ -131,6 +139,21 @@ describe('perception', () => {
     expect(listen(HEARING.footstepRun + 2, false).heard).toBeUndefined();
     expect(listen(HEARING.footstepWalk + 2, true).heard).toBeUndefined();
   });
+
+  it('places a shooter by ear only within gunshot range, however close the round passes', () => {
+    const listen = (depth: number) => {
+      const sim = makeSim({ map: flatMap({ half: 200 }), count: 2 });
+      sim.placeActor(sim.actor(0), v3(0, 0, 0), 0);
+      // Behind the listener, firing past its ear.
+      sim.placeActor(sim.actor(1), v3(0, 0, depth), 0);
+      const ai = botsFor(sim, [0]);
+      const from = v3(0, 1.6, depth);
+      ai.observe([{ type: 'shot', actor: 1, weapon: 'carbine', pos: from, tracers: [{ from, to: v3(0.5, 1.6, -30) }], blocked: false }]);
+      return contact(ai, 1);
+    };
+    expect(listen(HEARING.gunshot - 20)).toMatchObject({ visible: false });
+    expect(listen(HEARING.gunshot + 20)).toBeUndefined();
+  });
 });
 
 describe('motor limits', () => {
@@ -171,6 +194,32 @@ describe('motor limits', () => {
     }
     expect(easy.noticedAt).toBeGreaterThan(hard.noticedAt);
   });
+
+  it('neither puts off a heal nor shies from loot for a noise it has not yet reacted to', () => {
+    const sim = makeSim({ count: 2 });
+    const me = sim.actor(0);
+    sim.placeActor(me, v3(0, 0, 0), 0);
+    giveContent(sim, me, weaponStack('carbine'));
+    giveContent(sim, me, { kind: 'consumable', id: 'mend', count: 2 });
+    me.health = 60;
+    // Two guns lie about: the nearer to the north, the farther to the south.
+    sim.loot.add(v3(0, 0, -14), weaponStack('scattergun'), 'spawn');
+    sim.loot.add(v3(0, 0, 20), weaponStack('scattergun'), 'spawn');
+    const bot = new Bot(sim, 0, SKILLS.easy, new Rng(1), v3());
+    const frame = { sim, tick: sim.tick, time: sim.match.time, arena: null, paths: 1 };
+    const later = { ...frame, time: frame.time + SKILLS.easy.reaction };
+    const heal = () => new HealGoal().score(bot, frame);
+    const loot = (at: typeof frame) => new LootGoal().score(bot, at);
+    const quiet = loot(frame);
+    // A footstep by the nearer gun, heard this very tick; then one close at hand.
+    const step = (pos: Vec3) => bot.observe([{ type: 'footstep', actor: 1, pos, surface: 'grass', kind: 'run' }], frame.time);
+    step(v3(0, 0, -14));
+    expect(loot(frame)).toBe(quiet);
+    expect(loot(later)).toBeLessThan(quiet);
+    step(v3(4, 0, 4));
+    expect(heal()).toBeGreaterThan(0);
+    expect(new HealGoal().score(bot, later)).toBe(0);
+  });
 });
 
 describe('moving and fighting', () => {
@@ -192,6 +241,36 @@ describe('moving and fighting', () => {
     expect(distXZ(me.pos, spot)).toBeLessThan(3);
   });
 
+  it('still asks for a new route when the search for one had to wait', () => {
+    const sim = makeSim({ map: flatMap() });
+    const me = sim.actor(0);
+    sim.placeActor(me, v3(0, 0, 0), 0);
+    const travel = new Travel();
+    const go = (paths: number) => travel.go({ sim, tick: sim.tick, time: sim.match.time, arena: null, paths }, me, newIntent(), v3(0, 0, -24));
+    go(1);
+    sim.world.add(wall(-6, 6, -12));
+    for (let i = 0; i < 20; i++) sim.step([null]);
+    // Every search this tick is spoken for; the next tick has one spare.
+    go(0);
+    go(1);
+    expect(travel.path.some((p) => Math.abs(p.x) > 6)).toBe(true);
+  });
+
+  it('skirts a long drop when it makes straight for a goal with no route', () => {
+    // The east lip of the gorge: a stride and a half further west is nine metres down.
+    const sim = makeSim({ map: island });
+    const me = sim.actor(0);
+    sim.placeActor(me, v3(9.25, 12, -30), Math.PI / 2);
+    const ground = (x: number, z: number) => sim.world.groundAt(x, z, me.pos.y + 1, 0.35).y;
+    expect(me.pos.y - ground(me.pos.x - 1.5, me.pos.z)).toBeGreaterThan(8);
+    const intent = newIntent();
+    const frame = { sim, tick: sim.tick, time: sim.match.time, arena: null, paths: 1 };
+    // Only reached when a search finds no way at all, so it is called directly.
+    (new Travel() as unknown as { scramble(...args: unknown[]): unknown }).scramble(frame, me, intent, v3(-40, 12, -30));
+    expect(Math.hypot(intent.moveX, intent.moveZ)).toBeCloseTo(1, 5);
+    expect(me.pos.y - ground(me.pos.x + intent.moveX * 1.5, me.pos.z + intent.moveZ * 1.5)).toBeLessThanOrEqual(8);
+  });
+
   it('replans at once when a wall appears across its route', () => {
     const spot = { x: 0, y: 0, z: -24, landmark: null, role: 'weapon' as const };
     const sim = makeSim({ map: flatMap({ extra: { lootSpots: [spot] } }) });
@@ -208,6 +287,26 @@ describe('moving and fighting', () => {
     expect(ai.debug(0)!.path.some((p) => Math.abs(p.x) > 6)).toBe(true);
     for (let i = 0; i < 15 / SIM_DT && !armed(); i++) tick(sim, ai);
     expect(armed()).toBe(true);
+  });
+
+  it.each([
+    // Between the two braces on the mast's west face, the wind rising just south of them.
+    ['walks round a brace to the lift instead of pushing into it', v3(62.7, 12, -41.5)],
+    // Up on the deck the way in is off its edge.
+    ['steps off the deck into the lift to leave', v3(62.3, 34, -41.2)],
+  ])('%s', (_, start) => {
+    const tower = island.towers[1]!;
+    const sim = makeSim({ map: island });
+    const me = sim.actor(0);
+    sim.placeActor(me, start, 0);
+    const bot = new Bot(sim, 0, SKILLS.normal, new Rng(1), v3());
+    for (let i = 0; i < 10 / SIM_DT && !me.inUpdraft; i++) {
+      const frame = { sim, tick: sim.tick, time: sim.match.time, arena: null, paths: 1 };
+      const intent = newIntent();
+      rideLift(bot, frame, intent, tower, v3(40, 12, -20), tower.updraft.y1 - 8, true);
+      sim.step([drive(bot, frame, intent)]);
+    }
+    expect(me.inUpdraft).toBe(true);
   });
 
   it('opens the wingsuit when the tower it is riding or perched on gives way', () => {
@@ -317,6 +416,47 @@ describe('solo matches', () => {
     expect(events.some((e) => e.type === 'hit')).toBe(true);
     expect(buildCommands).toBe(0);
   }, 60_000);
+
+  it('spreads its drops by a deal made up front, not by watching what the others do', () => {
+    /** Where each contestant first touches down, or only the last one if the rest never come. */
+    const landings = (alone: boolean) => {
+      const players = Array.from({ length: 16 }, (_, i) => ({ name: `B${i}`, isBot: true, variant: i }));
+      // Practice never declares a winner, so one jumper alone can still make the drop.
+      const sim = new Sim({ map: island, ruleset: 'build', seed: 3, mode: 'practice', players, storm: false, drop: true, loot: true });
+      const ai = botsFor(sim, sim.actors.map((a) => a.id), { seed: 3, style: 'solo' });
+      const jumpers = alone ? [sim.actor(15)] : sim.actors;
+      for (const a of sim.actors) a.alive = jumpers.includes(a);
+      const down = new Map<number, { x: number; y: number; z: number }>();
+      for (let i = 0; i < 90 / SIM_DT && down.size < jumpers.length; i++) {
+        tick(sim, ai);
+        for (const a of jumpers) if (!down.has(a.id) && (a.grounded || a.move === 'swim')) down.set(a.id, { ...a.pos });
+      }
+      return down;
+    };
+    const lobby = landings(false);
+    expect(lobby.size).toBe(16);
+    expect(landings(true).get(15)).toEqual(lobby.get(15));
+    const spots = [...lobby.values()];
+    const room = spots.map((p) => Math.min(...spots.filter((q) => q !== p).map((q) => distXZ(p, q)))).sort((a, b) => a - b);
+    expect(room[8]).toBeGreaterThan(20);
+  }, 60_000);
+
+  it('does not drop two controllers that share a seed on the same spot', () => {
+    const players = [0, 1].map((i) => ({ name: `B${i}`, isBot: true, variant: i }));
+    const sim = new Sim({ map: island, ruleset: 'build', seed: 3, mode: 'practice', players, storm: false, drop: true, loot: true });
+    // As the match runner does, playing seat 0 beside the mode's own controller.
+    const controllers = [0, 1].map((id) => botsFor(sim, [id], { seed: 3, style: 'solo' }));
+    const down = new Map<number, Vec3>();
+    for (let i = 0; i < 90 / SIM_DT && down.size < 2; i++) {
+      const out: (ActorCommand | null)[] = [null, null];
+      for (const ai of controllers) ai.commands(out);
+      sim.step(out);
+      const events = sim.takeEvents();
+      for (const ai of controllers) ai.observe(events);
+      for (const a of sim.actors) if (!down.has(a.id) && (a.grounded || a.move === 'swim')) down.set(a.id, { ...a.pos });
+    }
+    expect(distXZ(down.get(0)!, down.get(1)!)).toBeGreaterThan(20);
+  }, 30_000);
 
   it('replays identically from the same seed', () => {
     const first = match('build', 60, 9);

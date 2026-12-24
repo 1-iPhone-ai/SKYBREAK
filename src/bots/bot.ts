@@ -57,8 +57,8 @@ export class Bot {
     readonly id: number,
     readonly skill: Skill,
     readonly rng: Rng,
-    /** Landing spots already spoken for: shared, as wingsuits are there for all to see. */
-    readonly claims: Vec3[],
+    /** Where it means to drop from the ship. */
+    readonly dropSpot: Vec3,
   ) {
     this.personality = rollPersonality(rng);
     this.senses = new Senses(sim, id, skill, rng.fork('senses'), 10 + this.personality.patience * 15);

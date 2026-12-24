@@ -289,13 +289,13 @@ export class Senses {
 
   private shot(me: Actor, ear: Vec3, e: Extract<GameEvent, { type: 'shot' }>, time: number): void {
     const chest = chestPoint(me);
-    const close = e.tracers.some((t) => segmentDistance(chest, t.from, t.to) < 2.5);
-    if (close) this.shotAtAt = time;
+    // A round cracking past says "shot at", not where from: that takes hearing the shot.
+    if (e.tracers.some((t) => segmentDistance(chest, t.from, t.to) < 2.5)) this.shotAtAt = time;
     const d = dist(ear, e.pos);
     const range = e.weapon === 'longrifle' ? HEARING.longshot : HEARING.gunshot;
-    if ((d > range && !close) || this.contacts.get(e.actor)?.visible) return;
+    if (d > range || this.contacts.get(e.actor)?.visible) return;
     const muffled = !this.sim.world.segmentClear(ear, e.pos, 'sight');
-    if (muffled && d > range * 0.7 && !close) return;
+    if (muffled && d > range * 0.7) return;
     const feet = v3(e.pos.x, e.pos.y - MOVEMENT.standView + 0.22, e.pos.z);
     this.place(e.actor, feet, (0.5 + d * 0.04) * (muffled ? 1.8 : 1), time);
   }

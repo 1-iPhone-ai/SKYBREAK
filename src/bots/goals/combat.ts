@@ -417,7 +417,8 @@ export class HealGoal implements Goal {
     const inSight = [...bot.senses.contacts.values()].filter((c) => c.visible);
     // Nobody patches up with a gun in their face, or with someone just round the corner.
     if (inSight.some((c) => distXZ(actor.pos, c.pos) < 18)) return null;
-    if ([...bot.senses.contacts.values()].some((c) => frame.time - c.updatedAt < 3 && distXZ(actor.pos, c.pos) < 12)) return null;
+    const lately = (c: Contact) => c.knownAt <= frame.time && frame.time - c.updatedAt < 3;
+    if ([...bot.senses.contacts.values()].some((c) => lately(c) && distXZ(actor.pos, c.pos) < 12)) return null;
     const threatened = frame.time - bot.senses.hurtAt < 2.5 || inSight.length > 0;
     // Nothing can be used mid-swim or mid-climb.
     const hands = canUseHands(actor);

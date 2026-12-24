@@ -796,7 +796,7 @@ describe('wind towers on the island', () => {
       const from = sim.nav.nearest(start!)!;
       const goal = sim.nav.nearest(end!)!;
       sim.placeActor(sim.actor(0), from, 0);
-      const bot = new Bot(sim, 0, SKILLS.normal, new Rng(1), []);
+      const bot = new Bot(sim, 0, SKILLS.normal, new Rng(1), v3());
       const a = sim.actor(0);
       let state = 'moving';
       let onSpan = 0;

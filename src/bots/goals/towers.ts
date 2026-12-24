@@ -8,7 +8,7 @@ import { armed, rounds, totalRounds, weapons } from '../arms';
 import type { Bot } from '../bot';
 import type { Frame, Intent } from '../frame';
 import { eyeOf } from '../perception';
-import { footing } from '../spatial';
+import { canStep, footing } from '../spatial';
 import type { Goal } from './goal';
 
 export const standing = (sim: Sim, id: number): boolean => sim.env.towers.some((t) => t.id === id && t.phase === 'standing');
@@ -55,8 +55,11 @@ export function rideLift(
   }
   if (actor.grounded || actor.move === 'swim') {
     const at = v3(up.x, tower.base.y, up.z);
+    const off = distXZ(actor.pos, up);
+    // At the foot a brace can stand in the way; up on a deck the way in is simply off its edge.
+    const barred = actor.pos.y < at.y + 2 && !canStep(frame.sim, actor.pos, up.x - actor.pos.x, up.z - actor.pos.z, off);
     // Near in plan view may still be far below, in the gorge: that needs a route too.
-    if (distXZ(actor.pos, up) > 6 || actor.pos.y < at.y - 2) {
+    if (off > 6 || actor.pos.y < at.y - 2 || barred) {
       intent.faceMove = false;
       bot.travel.go(frame, actor, intent, at, { radius: 1, sprint: true });
     } else {

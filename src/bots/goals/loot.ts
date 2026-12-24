@@ -90,7 +90,7 @@ export class LootGoal implements Goal {
     const wants: Want[] = [];
     // Cautious bots do not rummage next to someone they know about.
     const caution = 1 - bot.personality.risk;
-    const threats = [...bot.senses.contacts.values()].filter((c) => frame.time - c.updatedAt < 8);
+    const threats = [...bot.senses.contacts.values()].filter((c) => c.knownAt <= frame.time && frame.time - c.updatedAt < 8);
     const appeal = (w: Want) =>
       discounted(w.value, distXZ(actor.pos, w.pos)) * (threats.some((c) => distXZ(c.pos, w.pos) < 20) ? 1 - caution * 0.7 : 1);
 

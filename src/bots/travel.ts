@@ -3,6 +3,7 @@ import { distXZ, v3, wrapAngle, yawFromDir, type Vec3 } from '../shared/math';
 import { findInteraction } from '../sim/loot/loot';
 import type { NavStep } from '../sim/nav/nav';
 import type { Sim } from '../sim/sim';
+import { MOVEMENT } from '../sim/tuning';
 import type { Actor } from '../sim/types';
 import type { Frame, Intent } from './frame';
 import { canStep } from './spatial';
@@ -19,6 +20,10 @@ export interface TravelOptions {
 
 /** A drop onto terrain that costs little health (metres). */
 const MAX_JUMP_DOWN = 8;
+/** How far ahead a bot making straight for its goal looks before stepping (metres). */
+const EDGE_LOOK = 1.5;
+/** Turns (radians) tried when straight ahead is a long way down. */
+const DETOURS = [0, 0.8, -0.8, 1.6, -1.6];
 /** Searches this long (cells) cover the island. */
 const MAX_NODES = 20000;
 
@@ -86,8 +91,9 @@ export class Travel {
     if (ahead && actor.grounded && actor.pos.y < Math.min(this.from.y, ahead.y) - 2) stale = true;
     // Replan at once when the route is no longer there.
     if (!stale && sim.world.version !== this.version && actor.grounded) {
-      this.version = sim.world.version;
-      stale = !sim.nav.pathValid(actor.pos, this.steps.slice(this.index), { permanentOnly: permanent });
+      // A broken route is left unrecorded: a search put off this tick is asked for again.
+      if (sim.nav.pathValid(actor.pos, this.steps.slice(this.index), { permanentOnly: permanent })) this.version = sim.world.version;
+      else stale = true;
     }
     if (stale) {
       if (frame.paths > 0 && time - this.plannedAt > 0.25) {
@@ -113,8 +119,16 @@ export class Travel {
     const dx = to.x - actor.pos.x;
     const dz = to.z - actor.pos.z;
     const d = Math.max(1e-6, Math.hypot(dx, dz));
-    intent.moveX = dx / d;
-    intent.moveZ = dz / d;
+    // Round the edge of a long drop where there is a way to; straight on where there is none.
+    const turn =
+      DETOURS.find((a) => {
+        const x = (dx * Math.cos(a) - dz * Math.sin(a)) / d;
+        const z = (dx * Math.sin(a) + dz * Math.cos(a)) / d;
+        const below = frame.sim.world.groundAt(actor.pos.x + x * EDGE_LOOK, actor.pos.z + z * EDGE_LOOK, actor.pos.y + 1, MOVEMENT.radius).y;
+        return actor.pos.y - below <= MAX_JUMP_DOWN;
+      }) ?? 0;
+    intent.moveX = (dx * Math.cos(turn) - dz * Math.sin(turn)) / d;
+    intent.moveZ = (dx * Math.sin(turn) + dz * Math.cos(turn)) / d;
     // Clear of the spot: plan afresh from wherever this has led.
     if (distXZ(actor.pos, this.from) > 2 || Math.abs(actor.pos.y - this.from.y) > 1.5) this.to = null;
     return this.unstick(frame, actor, intent);

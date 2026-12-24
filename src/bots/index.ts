@@ -3,13 +3,14 @@
  * and hear (perception.ts), score goals (goals/), and drive a body with a
  * limited turn rate and imperfect aim.
  */
-import { clone, type Vec3 } from '../shared/math';
+import { clone } from '../shared/math';
 import { Rng } from '../shared/rng';
 import type { GameEvent } from '../sim/events';
 import type { Sim } from '../sim/sim';
 import type { ActorCommand } from '../sim/types';
 import { Bot } from './bot';
 import type { Arena, Frame } from './frame';
+import { dealDrops } from './goals/airborne';
 import { SKILLS } from './profile';
 import type { BotController, BotDebug, BotOptions } from './types';
 
@@ -37,8 +38,9 @@ function arenaOf(sim: Sim, options: BotOptions): Arena | null {
 export function createBots(sim: Sim, options: BotOptions): BotController {
   const root = new Rng(options.seed);
   const skill = SKILLS[options.difficulty];
-  const claims: Vec3[] = [];
-  const bots = options.botIds.map((id) => new Bot(sim, id, skill, root.fork(`bot-${id}`), claims));
+  // Labelled by who it is for: two controllers sharing a seed must not deal the same spots.
+  const drops = dealDrops(sim, options.botIds.length, root.fork(`drops-${options.botIds.join()}`));
+  const bots = options.botIds.map((id, i) => new Bot(sim, id, skill, root.fork(`bot-${id}`), drops[i]!));
   const byId = new Map(bots.map((b) => [b.id, b]));
   const arena = arenaOf(sim, options);
   /** Route searches allowed per tick. */
