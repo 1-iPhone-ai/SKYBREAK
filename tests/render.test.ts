@@ -1,9 +1,11 @@
-/** Rendering that can be checked without WebGL: the slide pose and where shot effects appear. */
+/** Rendering that can be checked without WebGL: the slide pose, shot effects and fallen towers. */
 import { Matrix4, Vector3, type InstancedBufferGeometry, type Mesh } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { buildIsland } from '../src/map/island';
 import { createAnim, poseActor, Solved, solve, type PoseResult } from '../src/render/characters/rig';
 import { Effects, type EffectHooks } from '../src/render/effects/effects';
 import { QUALITY } from '../src/render/quality';
+import { TowerView } from '../src/render/world/towers';
 import { v3, type Vec3 } from '../src/shared/math';
 import type { GameEvent } from '../src/sim/events';
 import { WEAPONS } from '../src/sim/tuning';
@@ -115,5 +117,23 @@ describe('shot effects', () => {
       const zoom = Math.max(1, 70 / w.adsZoomFov);
       expect(particlesFor([hit(v3(0, 0, -w.range))], zoom).length, w.id).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('tower stumps', () => {
+  it('stay under the fallen span: what stands at a hinge is collision, drawn with the span', () => {
+    // A canvas that accepts anything, for the brace symbol atlas.
+    const paint: Record<string, unknown> = new Proxy({}, { get: (t: Record<string, unknown>, k: string) => (k in t ? t[k] : () => paint), set: (t: Record<string, unknown>, k: string, v) => ((t[k] = v), true) });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) });
+    const map = buildIsland();
+    const view = new TowerView(map);
+    vi.unstubAllGlobals();
+    const { towers } = view as unknown as { towers: { stump: Mesh }[] };
+    map.towers.forEach((def, i) => {
+      const { stump } = towers[i]!;
+      stump.geometry.computeBoundingBox();
+      // The lowest fallen deck starts 0.15 m above the hinge.
+      expect(stump.position.y + stump.geometry.boundingBox!.max.y - def.base.y).toBeLessThan(0.15);
+    });
   });
 });

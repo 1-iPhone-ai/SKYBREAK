@@ -404,23 +404,28 @@ describe('drop ship', () => {
     expect(sim.actor(1).move).toBe('transport');
   });
 
-  it('puts every straggler off at the end, spread apart', () => {
+  it('puts every straggler off over the last dry land, spread apart', () => {
     const sim = dropSim(4, 16);
     const f = sim.flight!;
-    const ticks = Math.ceil(f.duration * SIM_HZ) + 1;
-    run(sim, ticks - 30);
+    const putOff = f.putOffAt!;
+    expect(putOff).toBeGreaterThan(f.duration / 2);
+    expect(putOff).toBeLessThanOrEqual(f.duration);
+    const over = flightPosition(f, putOff);
+    expect(sim.world.terrain.heightAt(over.x, over.z)).toBeGreaterThan(sim.world.waterLevel);
+    run(sim, Math.ceil(putOff * SIM_HZ) - 2);
     expect(sim.actors.every((a) => a.move === 'transport')).toBe(true);
-    run(sim, 30);
-    expect(f.active).toBe(false);
-    expect(canExitFlight(sim)).toBe(false);
+    run(sim, 3);
     for (const a of sim.actors) {
       expect(a.move).toBe('freefall');
       expect(a.pos.y).toBeLessThan(FLIGHT.altitude);
-      expect(Math.hypot(a.pos.x - f.to.x, a.pos.z - f.to.z)).toBeLessThan(FLIGHT.exitSpread + 2);
+      expect(Math.hypot(a.pos.x - over.x, a.pos.z - over.z)).toBeLessThan(FLIGHT.exitSpread + 2);
       for (const b of sim.actors) {
         if (b.id > a.id) expect(Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z)).toBeGreaterThan(0.8);
       }
     }
+    run(sim, Math.ceil((f.duration - f.t) * SIM_HZ) + 1);
+    expect(f.active).toBe(false);
+    expect(canExitFlight(sim)).toBe(false);
   });
 });
 

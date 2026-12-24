@@ -7,7 +7,7 @@ import { distXZ, v3, wrapAngle } from '../src/shared/math';
 import type { GameEvent } from '../src/sim/events';
 import { giveContent, weaponStack } from '../src/sim/combat/inventory';
 import { Sim } from '../src/sim/sim';
-import { HEARING, SIM_DT } from '../src/sim/tuning';
+import { HEARING, SIM_DT, STORM } from '../src/sim/tuning';
 import type { ActorCommand, LootContent, Ruleset } from '../src/sim/types';
 import type { ColliderDef } from '../src/sim/world/collider';
 import { cmd, flatMap, makeSim } from './helpers';
@@ -282,8 +282,8 @@ function match(ruleset: Ruleset, seconds: number, seed = 1) {
 const state = (sim: Sim) => sim.actors.map((a) => [a.pos.x, a.pos.y, a.pos.z, a.yaw, a.health, a.armor, a.alive, a.stats.damageDealt]);
 
 describe('solo matches', () => {
-  it('lands, loots and fights over 100 seconds, and builds only in Build', () => {
-    const { sim, ai, events, buildCommands } = match('build', 100);
+  it('lands, loots and fights over the looting window, and builds only in Build', () => {
+    const { sim, ai, events, buildCommands } = match('build', STORM.lootTime);
     const of = <T extends GameEvent['type']>(type: T) => events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
     expect(new Set(of('land').map((e) => e.actor)).size).toBeGreaterThanOrEqual(15);
     const armed = new Set(of('pickup').filter((e) => e.content.kind === 'weapon').map((e) => e.actor));

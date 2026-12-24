@@ -9,7 +9,18 @@ import { BUILD } from '../tuning';
 import type { PieceType } from '../types';
 import { bottomAtLocal, toLocalX, toLocalZ, topAtLocal, type Collider } from '../world/collider';
 import type { World } from '../world/world';
-import { edgeOfCell, footprint, rampAscent, surfaceHeight, turn, wallPoint, wallTop, type Edge, type PieceShape } from './geometry';
+import {
+  edgeOfCell,
+  footprint,
+  rampAscent,
+  surfaceHeight,
+  turn,
+  wallBottom,
+  wallPoint,
+  wallTop,
+  type Edge,
+  type PieceShape,
+} from './geometry';
 
 export interface Contact {
   /** Grid edge ('x:gx:gz', 'z:gx:gz') or wall end post ('v:gx:gz'). */
@@ -34,7 +45,13 @@ export function contactsOf(p: PieceShape, removed: number): Contact[] {
   if (type === 'wall') {
     const top = y + wallTop(removed);
     const end = p.axis === 'x' ? postKey(gx + 1, gz) : postKey(gx, gz + 1);
-    return [edgeKey(p), postKey(gx, gz), end].map((key) => contact(key, y, top, [y, top]));
+    // An edit can cut away a wall's foot: each post reaches down only as far as the column beside it.
+    const lows = [0, 1, 2].map((col) => y + wallBottom(removed, col));
+    return [
+      contact(edgeKey(p), Math.min(...lows), top, [y, top]),
+      contact(postKey(gx, gz), lows[0]!, top, [y, top]),
+      contact(end, lows[2]!, top, [y, top]),
+    ];
   }
   if (type === 'ramp') {
     const up = rampAscent(p.rot, removed);
@@ -134,7 +151,10 @@ function quadrantAt(removed: number, u: number, v: number): boolean {
 
 /** Points on the underside (or surface, for ramps) that may rest on the ground. */
 function anchorPoints(p: PieceShape, removed: number): Vec3[] {
-  if (p.type === 'wall') return GRID.map((t) => wallPoint(p, t * BUILD.cell, p.y));
+  // A wall rests on the lowest tile left in each column, not on where its base used to be.
+  if (p.type === 'wall') {
+    return GRID.map((t) => wallPoint(p, t * BUILD.cell, p.y + wallBottom(removed, Math.min(2, Math.floor(t * 3)))));
+  }
   const out: Vec3[] = [];
   for (const u of GRID) {
     for (const v of GRID) {

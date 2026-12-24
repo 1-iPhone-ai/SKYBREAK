@@ -141,18 +141,18 @@ function ledgeDepth(world: World, from: Vec3, dx: number, dz: number, start: num
 }
 
 /**
- * Samples the climb exactly as it will be played. `obstacle` holds the colliders
- * being climbed, which the body is allowed to brush past.
+ * Samples the climb exactly as it will be played, from progress `start` on.
+ * `brushes` names colliders the body is allowed to brush past.
  */
-function pathClear(world: World, path: ClimbPath, obstacle: ReadonlySet<Collider>): boolean {
+export function pathClear(world: World, path: ClimbPath, brushes: (c: Collider) => boolean, start = 0): boolean {
   const { from, over, to } = path;
   const height = climbHeight(path.kind);
   const knee = from.y + MOVEMENT.stepHeight;
   // A wall segment alongside, rooted below the knee and no taller than the lip, is the same obstacle.
-  const ignore = (c: Collider) => obstacle.has(c) || (c.def.shape === 'box' && c.minY <= knee && c.maxY <= over.y);
+  const ignore = (c: Collider) => brushes(c) || (c.def.shape === 'box' && c.minY <= knee && c.maxY <= over.y);
   const settling = (1 + riseShare(path.kind)) / 2;
   const steps = Math.ceil((dist(from, over) + dist(over, to)) / PATH_STEP);
-  for (let i = 0; i <= steps; i++) {
+  for (let i = Math.ceil(start * steps); i <= steps; i++) {
     const p = mantlePoint(path, i / steps);
     // Near either end, things within a step of the floor there are not in the way.
     const floor = i / steps > settling ? to.y : from.y;
@@ -168,7 +168,8 @@ function pathClear(world: World, path: ClimbPath, obstacle: ReadonlySet<Collider
 function checkClimb(world: World, path: ClimbPath, ledge: Collider | null, obstacle: ReadonlySet<Collider>): LedgePlan | null {
   const endCrouched = !fitsAt(world, path.to, MOVEMENT.standHeight);
   if (endCrouched && !fitsAt(world, path.to, MOVEMENT.crouchHeight)) return null;
-  return pathClear(world, path, obstacle) ? { ...path, ledgeId: ledge ? ledge.id : null, endCrouched } : null;
+  const clear = pathClear(world, path, (c) => obstacle.has(c));
+  return clear ? { ...path, ledgeId: ledge ? ledge.id : null, endCrouched } : null;
 }
 
 export function planLedge(world: World, from: Vec3, dx: number, dz: number, limits: LedgeLimits): LedgePlan | null {

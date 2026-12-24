@@ -87,7 +87,8 @@ Square = X, Triangle = Y, L1/R1 = LB/RB, L2/R2 = LT/RT, Options = Menu).
 ### Dropping
 
 Jump leaves the ship, jump again opens the wingsuit (it also opens by itself
-above the ground). Look down and push forward to dive; pull back to brake.
+above the ground). Look down and push forward to dive; pull back to brake. If
+you never jump, you are put off where an idle glide still reaches dry land.
 
 ### Building (Build ruleset only)
 

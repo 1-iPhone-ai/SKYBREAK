@@ -34,7 +34,12 @@ export function stepCombat(sim: Sim, actor: Actor, cmd: ActorCommand, dt: number
 
   recoverHandling(actor, dt);
   rechargeOvershield(sim, actor, dt);
-  if (cmd.shoulderPressed) actor.shoulder = actor.shoulder === 1 ? -1 : 1;
+  if (cmd.shoulderPressed) {
+    actor.shoulder = actor.shoulder === 1 ? -1 : 1;
+    actor.shoulderSwap = 1 - actor.shoulderSwap;
+  }
+  // The camera crosses over in the sim, so shots and the screen agree on the way.
+  actor.shoulderSwap = actor.shoulderSwap < 0.01 ? 0 : actor.shoulderSwap * Math.exp(-CAMERA.swapRate * dt);
 
   if (stepMelee(sim, actor, cmd)) {
     cancelUse(sim, actor, 'melee');

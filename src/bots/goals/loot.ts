@@ -134,8 +134,12 @@ export class LootGoal implements Goal {
       break;
     }
 
-    // Nothing obvious: walk the island's known supply points.
-    if ((unarmed || hungry) && (!best || bestScore < (unarmed ? 40 : 12))) {
+    // Nothing obvious: walk the island's known supply points. A point once chosen is walked to,
+    // so neither a nearer point nor, for the armed, something only just worth a detour can turn
+    // the walk into going back and forth.
+    const kept = this.want?.kind === 'spot' && !this.visited.has(this.want.ref) && reachable(this.want.pos) ? this.want : null;
+    if ((unarmed || hungry) && (!best || bestScore < (unarmed ? 40 : kept ? 18 : 12))) {
+      if (kept) return { ...kept, value: unarmed ? 70 : 20 };
       const spots = sim.map.lootSpots;
       let near: Want | null = null;
       let nearest = unarmed ? Infinity : 70;

@@ -113,6 +113,7 @@ export class Sim {
     a.vel = v3();
     a.yaw = yaw;
     a.pitch = 0;
+    a.stepLag = 0;
     a.move = 'ground';
     a.grounded = true;
     a.autoDeploy = false;

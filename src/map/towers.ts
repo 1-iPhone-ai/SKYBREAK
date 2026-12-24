@@ -35,6 +35,21 @@ function walkLine(r: Run, length: number, height: (s: number) => number): Vec3[]
 }
 
 /**
+ * What stays standing at the hinge: torn plates of the mast's skin along both
+ * edges of the way on, stepping down with the fall. Cover that leaves it clear.
+ */
+function tornBase(r: Run): ColliderDef[] {
+  const plate = (side: number, s0: number, s1: number, height: number): ColliderDef => {
+    const a = along(r, s0, side);
+    const b = along(r, s1, side);
+    // Down to the underside of the deck, so nothing hangs over a drop.
+    return strut(a.x, a.z, b.x, b.z, r.base.y - 0.35, r.base.y + height, 0.2, MAT.mast);
+  };
+  // Just proud of the 3 m deck's sides and end, so no two faces coincide.
+  return [1.42, -1.42].flatMap((side) => [plate(side, -0.65, 0.2, 1.55), plate(side, 0.2, 0.8, 1.25), plate(side, 0.8, 1.4, 0.95)]);
+}
+
+/**
  * A mast lying flat: a 3 m deck with low side rails, both ends flush with the
  * banks, and the crumpled perch beside the far end as a scrap of cover.
  */
@@ -55,6 +70,7 @@ function bridge(r: Run, length: number, name: string, hint: string, debrisSide: 
       deck(4, length - 4, 1.4, top, top + 0.6, 0.2, MAT.rail),
       deck(4, length - 4, -1.4, top, top + 0.6, 0.2, MAT.rail),
       block(debris.x, debris.z, 0.8, 1.1, r.base.y - 0.6, r.base.y + 1.1, yaw + 0.35, MAT.metal),
+      ...tornBase(r),
     ],
     footprint: footprint(r, -0.6, length + 0.5, debrisSide > 0 ? 4.6 : 2.2, debrisSide > 0 ? 2.2 : 4.6),
     path: walkLine(r, length - 0.5, () => top),
@@ -83,6 +99,7 @@ function rampOntoRoof(r: Run, length: number, roofY: number, name: string, hint:
       piece(0, reach, 0, 0, 3, 0.5),
       piece(3, reach - 4, 1.4, 0.6, 0.2, 0.6, MAT.rail),
       piece(3, reach - 4, -1.4, 0.6, 0.2, 0.6, MAT.rail),
+      ...tornBase(r),
     ],
     footprint: footprint(r, 0, reach + 0.5, 2.2, 2.2),
     path: [...walkLine(r, reach, height), v3(onRoof.x, roofY, onRoof.z)],

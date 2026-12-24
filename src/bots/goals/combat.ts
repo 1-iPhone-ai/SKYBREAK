@@ -14,6 +14,8 @@ import { deckUnder } from './towers';
 
 /** Aggression above which a bot goes looking for trouble even early on. */
 const KEEN = 0.55;
+/** Aggression below which a bot walks away from strangers in the early circles. */
+const SHY = 0.5;
 /** Seconds of walking away after last noticing a stranger. */
 const AVOID_FOR = 8;
 
@@ -116,7 +118,7 @@ export class FightGoal implements Goal {
     const p = bot.personality;
     let score = 56 + p.aggression * 14;
     // Before the circles get small only the keen chase someone who has slipped away; the hurt still flee.
-    if (!foe.visible && !endgame(frame.sim) && d > 8 && p.aggression < KEEN && !breaksOff(bot, frame)) return 0;
+    if (!foe.visible && !frame.arena && !endgame(frame.sim) && d > 8 && p.aggression < KEEN && !breaksOff(bot, frame)) return 0;
     const provoked = frame.time - foe.hurtMeAt < 6 || d < 9;
     if (!provoked) {
       // Nothing carried reaches that far, or this is no time to pick a fight.
@@ -365,7 +367,7 @@ export class AvoidGoal implements Goal {
   score(bot: Bot, frame: Frame): number {
     const cycle = frame.sim.storm?.state.cycle;
     if (cycle === undefined || cycle > 3 || frame.arena || !armed(bot.actor)) return 0;
-    if (bot.personality.aggression >= 0.5) return 0;
+    if (bot.personality.aggression >= SHY) return 0;
     const pos = bot.actor.pos;
     let near = 30;
     let stranger: Contact | null = null;
@@ -490,6 +492,7 @@ export class HuntGoal implements Goal {
     const late = endgame(frame.sim) ? 34 : (frame.sim.storm?.state.cycle ?? 3) <= 2 ? -8 : 0;
     const base = p.aggression * 36 - 6 + late - (weak(bot, frame) ? 20 : 0);
     let best = 0;
+    let quarry: number | null = null;
     for (const c of bot.senses.contacts.values()) {
       // Seen but out of range counts too: close the distance.
       if (c.knownAt > frame.time || (c.visible && distXZ(actor.pos, c.pos) <= reach(actor))) continue;
@@ -497,11 +500,13 @@ export class HuntGoal implements Goal {
       if (score <= best) continue;
       best = score;
       this.at = c.pos;
-      if (c.id !== this.quarry) {
-        this.quarry = c.id;
-        this.waitUntil = p.patience > 0.6 ? frame.time + p.patience * 6 : 0;
-      }
+      quarry = c.id;
       this.reason = c.seenAt > -Infinity ? 'going after where I last saw someone' : 'investigating a noise';
+    }
+    // Patience starts afresh with each new quarry, judged once all have been weighed.
+    if (quarry !== null && quarry !== this.quarry) {
+      this.quarry = quarry;
+      this.waitUntil = p.patience > 0.6 ? frame.time + p.patience * 6 : 0;
     }
     const racket = bot.senses.racket;
     if (racket && frame.time - racket.time < 6) {
@@ -523,7 +528,7 @@ export class HuntGoal implements Goal {
     intent.look = v3(to.x, to.y + 1.2, to.z);
     const d = distXZ(actor.pos, to);
     // Patient bots let a sound come to them for a while.
-    if (frame.time < this.waitUntil && d > 12 && d < 45) {
+    if (frame.time < this.waitUntil && d > 12 && d < 45 && canUseHands(actor)) {
       intent.crouch = true;
       this.reason = 'waiting for them to show';
       return;

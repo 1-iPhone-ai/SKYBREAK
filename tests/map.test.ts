@@ -480,6 +480,20 @@ describe('wind towers', () => {
     expect(ground.at(-1)!).toBeGreaterThan(sunMast.base.y - 0.5);
   });
 
+  it.each([0, 1] as const)('leaves torn plates at each hinge that stop a shot from either side but not along the way (%i)', (way) => {
+    for (const tower of map.towers) {
+      const world = buildWorld({ fallen: { [tower.id]: way } });
+      const [from, to] = tower.falls[way].path as [Vec3, Vec3];
+      const length = Math.hypot(to.x - from.x, to.z - from.z);
+      const along = v3((to.x - from.x) / length, 0, (to.z - from.z) / length);
+      /** A point beside the hinge: `s` metres along the fall, `side` to one edge, at a crouched chest. */
+      const at = (s: number, side: number) =>
+        v3(tower.base.x + along.x * s + along.z * side, tower.base.y + 1.2, tower.base.z + along.z * s - along.x * side);
+      for (const side of [-4, 4]) expect(world.segmentClear(at(0.3, side), at(0.3, 0), 'shots'), `${tower.name} ${side}`).toBe(false);
+      expect(world.segmentClear(at(-2, 0), at(2, 0), 'shots'), tower.name).toBe(true);
+    }
+  });
+
   it('never lands on a permanent wall', () => {
     const world = new World(map.terrain, map.waterLevel);
     for (const def of map.colliders) world.add(def);

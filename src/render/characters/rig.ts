@@ -1,13 +1,15 @@
 /**
  * Procedural character animation. Each actor gets a parameter set (body tilt,
  * pelvis, torso, hands, feet, weapon) from its sim state, blended across state
- * changes, then solved into part matrices with two-bone IK.
+ * changes, then solved into part matrices with two-bone IK. The trunk, head and
+ * hips follow sim/combat/posture.ts, which the hit shapes are built from too.
  */
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { clamp, smoothstep, wrapAngle } from '../../shared/math';
+import { createPosture, crouchAmount, inFlight, posture, SKELETON } from '../../sim/combat/posture';
 import { CONSUMABLES, MELEE, MOVEMENT, WEAPONS, type WeaponId } from '../../sim/tuning';
 import type { Actor } from '../../sim/types';
-import { SKELETON, WEAPON_POINTS } from './models';
+import { WEAPON_POINTS } from './models';
 
 export type HeldKind = WeaponId | 'pick' | 'mend' | 'cell' | 'tool' | null;
 
@@ -224,13 +226,11 @@ export function poseActor(anim: AnimState, input: PoseInput, out: PoseResult): S
   const ground: GroundProbe | undefined =
     groundAt && ((x, z, reach) => groundAt(pos.x + x * cos + z * sin, pos.z - x * sin + z * cos, pos.y + reach) - pos.y);
 
-  const crouch = clamp((MOVEMENT.standView - a.viewHeight) / (MOVEMENT.standView - MOVEMENT.crouchView), 0, 1);
+  const crouch = crouchAmount(a);
   let key: string = a.move;
 
   skel.torsoYaw = twist;
   skel.headYaw = 0;
-  skel.headPitch = aimPitch * 0.7;
-  skel.torsoPitch = aimPitch * 0.35;
 
   const armed = held === 'carbine' || held === 'scattergun' || held === 'longrifle';
   const busy = a.aiming || a.weapon.sinceShot < 0.6 || a.weapon.reloading;
@@ -248,6 +248,7 @@ export function poseActor(anim: AnimState, input: PoseInput, out: PoseResult): S
     skel.handR.set(0.55, 0.85 + 0.25 * fall, -0.1);
     skel.footL.set(-0.22, 0.1, -0.12 * fall);
     skel.footR.set(0.18, 0.08, 0.05);
+    skel.torsoPitch = aimPitch * 0.35;
     skel.headPitch = -0.3 * fall;
     out.held = null;
     out.back = null;
@@ -255,36 +256,33 @@ export function poseActor(anim: AnimState, input: PoseInput, out: PoseResult): S
     out.visible = out.fade > 0;
   } else {
     anim.deadAt = -1;
+    const base = posture(a, input.aimPitch, stance);
+    skel.pelvis.set(base.pelvis.x, base.pelvis.y, base.pelvis.z);
+    skel.torsoPitch = base.torsoPitch;
+    skel.torsoRoll = base.torsoRoll;
+    skel.headPitch = base.headPitch;
+    skel.footL.set(base.footL.x, base.footL.y, base.footL.z);
+    skel.footR.set(base.footR.x, base.footR.y, base.footR.z);
+    skel.bodyPitch = base.bodyPitch;
+    skel.pivotY = base.pivotY;
     if (a.move === 'transport') {
       out.visible = false;
     } else if (a.move === 'freefall') {
       const dive = clamp(-input.aimPitch / MOVEMENT.divePitch, 0, 1);
-      skel.pivotY = 1.0;
-      skel.bodyPitch = -1.3 - 0.28 * dive;
-      skel.torsoPitch = 0.1;
       skel.torsoYaw = 0;
-      skel.headPitch = 1.05 - 0.25 * dive;
       const flutter = Math.sin(time * 17 + a.id) * 0.02;
       skel.handL.set(-0.68 + 0.3 * dive, 1.38 - 0.55 * dive + flutter, -0.12 + 0.2 * dive);
       skel.handR.set(0.68 - 0.3 * dive, 1.38 - 0.55 * dive - flutter, -0.12 + 0.2 * dive);
-      skel.footL.set(-0.34 + 0.2 * dive, 0.14, 0.14);
-      skel.footR.set(0.34 - 0.2 * dive, 0.14, 0.14);
       skel.elbowOut = 1;
       skel.wings = 0.55;
       out.held = null;
       out.back = back ?? (armed ? (held as WeaponId) : null);
     } else if (a.move === 'glide') {
-      skel.pivotY = 1.0;
-      skel.bodyPitch = -1.28 - clamp(-input.aimPitch, 0, 1) * 0.25 + clamp(input.aimPitch, 0, 0.6) * 0.3;
       skel.bodyRoll = clamp(anim.yawRate * 0.35, -0.6, 0.6);
-      skel.torsoPitch = 0.08;
       skel.torsoYaw = 0;
-      skel.headPitch = 1.05;
       const flutter = Math.sin(time * 9 + a.id * 2) * 0.012;
       skel.handL.set(-0.79, 1.27 + flutter, 0.08);
       skel.handR.set(0.79, 1.27 - flutter, 0.08);
-      skel.footL.set(-0.2, 0.08, 0.08);
-      skel.footR.set(0.2, 0.08, 0.08);
       skel.elbowOut = 1;
       skel.wings = 1;
       out.held = null;
@@ -293,11 +291,7 @@ export function poseActor(anim: AnimState, input: PoseInput, out: PoseResult): S
       const stroking = speed > 0.6;
       anim.stroke += dt * (stroking ? 1.15 : 0.7);
       const s = anim.stroke * TWO_PI;
-      skel.pivotY = 1.25;
-      skel.bodyPitch = stroking ? -1.18 : -0.15;
       skel.torsoYaw = stroking ? Math.sin(s) * 0.18 : 0;
-      skel.torsoPitch = 0;
-      skel.headPitch = stroking ? 0.95 : 0.1;
       if (stroking) {
         skel.handL.set(-0.2 - 0.12 * Math.max(0, Math.sin(s)), 1.38 + 0.52 * Math.cos(s), -0.1 - 0.3 * Math.sin(s));
         skel.handR.set(0.2 + 0.12 * Math.max(0, -Math.sin(s)), 1.38 - 0.52 * Math.cos(s), -0.1 + 0.3 * Math.sin(s));
@@ -316,57 +310,32 @@ export function poseActor(anim: AnimState, input: PoseInput, out: PoseResult): S
     } else if (a.move === 'mantle' && a.mantle) {
       const t = clamp(a.mantle.t / Math.max(0.01, a.mantle.duration), 0, 1);
       skel.torsoYaw = 0;
-      skel.headPitch = 0;
       out.held = null;
       out.back = back ?? (armed ? (held as WeaponId) : null);
       if (a.mantle.kind === 'vault') {
-        const swing = Math.sin(t * Math.PI);
-        skel.torsoPitch = -0.5 * swing;
-        skel.torsoRoll = 0.45 * swing;
-        skel.pelvis.set(0.12 * swing, SKELETON.pelvis - 0.1 * swing, 0);
-        skel.handL.set(-0.3, 0.9, -0.3);
-        skel.handR.set(0.55, 1.35, -0.1);
-        skel.footL.set(0.1 + 0.45 * swing, 0.08 + 0.55 * swing, -0.25 * swing);
-        skel.footR.set(0.3 + 0.45 * swing, 0.08 + 0.45 * swing, 0.1);
+        // One hand planted on the lip, the other thrown out for balance.
+        const tuck = smoothstep(0, 0.3, t) * (1 - smoothstep(0.7, 1, t));
+        skel.handL.set(-0.34, 0.9 - 0.78 * tuck, -0.3);
+        skel.handR.set(0.55, 1.35 - 0.6 * tuck, -0.1);
       } else {
         const reach = 1 - smoothstep(0.35, 0.75, t);
-        const knee = Math.sin(smoothstep(0.3, 1, t) * Math.PI);
-        skel.torsoPitch = -0.15 - 0.45 * (1 - reach) * (1 - t);
         skel.handL.set(-0.22, 0.95 + 1.0 * reach, -0.38);
         skel.handR.set(0.22, 0.95 + 1.0 * reach, -0.38);
-        skel.footL.set(-0.12, 0.1 + 0.2 * reach + 0.1 * knee, 0.12 - 0.2 * knee);
-        skel.footR.set(0.14, 0.08 + 0.62 * knee, -0.28 * knee);
-        skel.pelvis.y = SKELETON.pelvis - 0.18 * knee;
       }
     } else {
       // ---- on foot: stand, run, crouch, slide, air ----------------------
-      const air = !a.grounded && a.move === 'air' && a.airTime > 0.08;
       if (a.move === 'slide') {
         key = 'slide';
-        skel.pelvis.set(0, 0.36, 0.12);
-        skel.torsoPitch = 0.42 + aimPitch * 0.4;
-        skel.torsoRoll = -0.1;
-        skel.footR.set(0.14, 0.12, -0.7);
-        skel.footL.set(-0.2, 0.1, -0.12);
         skel.footPitchR = 0.35;
         if (ground) layOnSlope(skel, ground);
-      } else if (air) {
+      } else if (inFlight(a)) {
         key = 'air';
-        const falling = clamp(-a.vel.y / 9, 0, 1);
-        skel.pelvis.y = SKELETON.pelvis - 0.06;
-        skel.footR.set(0.13, 0.38 - 0.22 * falling, -0.18);
-        skel.footL.set(-0.13, 0.2 - 0.08 * falling, 0.2 - 0.1 * falling);
         skel.footPitchR = -0.3;
         skel.footPitchL = -0.45;
-        skel.torsoPitch -= 0.08;
       } else {
         key = crouch > 0.5 ? 'crouch' : 'ground';
         const run = smoothstep(2.8, 5, speed);
         const sprint = smoothstep(5.6, 7.6, speed);
-        const pelvis = SKELETON.pelvis - 0.37 * crouch;
-        skel.pelvis.set(0, pelvis, 0.05 * crouch);
-        skel.torsoPitch -= 0.3 * crouch + 0.1 * run + 0.16 * sprint;
-        skel.headPitch += 0.2 * crouch + 0.12 * run + 0.15 * sprint;
         if (moving) {
           const cycle = 1.35 + 0.55 * run + 0.75 * sprint - 0.25 * crouch;
           const duty = 0.62 - 0.14 * run - 0.08 * sprint;
@@ -393,7 +362,7 @@ export function poseActor(anim: AnimState, input: PoseInput, out: PoseResult): S
           skel.footPitchR = leg(0, skel.footR, 1);
           skel.footPitchL = leg(0.5, skel.footL, -1);
           const bob = Math.cos(anim.phase * TWO_PI * 2);
-          skel.pelvis.y -= (0.025 + 0.035 * run) * (0.5 + 0.5 * bob) * (1 - 0.5 * crouch) + 0.05 * sprint;
+          skel.pelvis.y -= (0.025 + 0.035 * run) * (0.5 + 0.5 * bob) * (1 - 0.5 * crouch);
           skel.torsoYaw += Math.sin(anim.phase * TWO_PI) * 0.07 * (1 - crouch) * (armed ? 0.3 : 1);
           if (!armed) {
             const swing = Math.sin(anim.phase * TWO_PI) * (0.18 + 0.2 * run);
@@ -449,7 +418,8 @@ export function poseActor(anim: AnimState, input: PoseInput, out: PoseResult): S
   if (skel.bodyPitch !== 0 || skel.bodyRoll !== 0) {
     tilt.makeTranslation(0, skel.pivotY, 0);
     root.multiply(tilt);
-    tilt.makeRotationFromEuler(euler.set(skel.bodyPitch, 0, skel.bodyRoll, 'XZY'));
+    // Banking rolls about the spine, so the head stays where the hit shapes have it.
+    tilt.makeRotationFromEuler(euler.set(skel.bodyPitch, -skel.bodyRoll, 0, 'XYZ'));
     root.multiply(tilt);
     tilt.makeTranslation(0, -skel.pivotY, 0);
     root.multiply(tilt);
@@ -522,7 +492,9 @@ function holdItem(
 ): void {
   const side = anim.hand >= 0 ? 1 : -1;
   const chestY = skel.pelvis.y + 0.37;
-  const chestZ = skel.pelvis.z - Math.sin(skel.torsoPitch) * 0.3;
+  // A chest bent over by the stance carries the weapon forward with it.
+  const lean = skel.torsoPitch - aimPitch * 0.35;
+  const chestZ = skel.pelvis.z + Math.sin(Math.min(0, lean)) * 0.4 - Math.sin(Math.max(0, lean) + aimPitch * 0.35) * 0.3;
   const yaw = skel.torsoYaw;
   const fx = -Math.sin(yaw);
   const fz = -Math.cos(yaw);
@@ -649,6 +621,7 @@ function holdItem(
 
 const rest = new Skel();
 const work = new Skel();
+const stance = createPosture();
 const tilt = new Matrix4();
 const euler = new Euler();
 const itemEuler = new Euler();

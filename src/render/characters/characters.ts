@@ -20,6 +20,7 @@ import {
   type Material,
 } from 'three';
 import { smoothstep } from '../../shared/math';
+import { headCenter } from '../../sim/combat/hitbox';
 import type { Sim } from '../../sim/sim';
 import type { Actor } from '../../sim/types';
 import { characterMaterial } from '../materials';
@@ -312,6 +313,14 @@ export class CharacterView {
     q.setFromEuler(euler);
     const offset = gliding ? v.set(0, 1, 0).applyQuaternion(q).multiplyScalar(-1).add(up1) : v.set(0, actor.alive ? 0 : 0.12, 0);
     rootMatrix.compose(temp.copy(pos).add(offset), q, scale.set(1, height, 1));
+    if (actor.alive && !gliding) {
+      // Stooped and climbing poses: lean the silhouette so its head is on the head hitbox.
+      const head = headCenter(actor, pos);
+      v.set(head.x, head.y, head.z).sub(pos).divideScalar(IMPOSTOR_HEAD);
+      rootMatrix.elements[4] = v.x;
+      rootMatrix.elements[5] = v.y;
+      rootMatrix.elements[6] = v.z;
+    }
     this.parts.impostor.push(rootMatrix, outfit.suit, outfit.accent, fade);
     if (gliding) {
       for (let s = -1; s <= 1; s += 2) {
@@ -334,6 +343,8 @@ export class CharacterView {
   }
 }
 
+/** Height of the head on the low-detail silhouette model. */
+const IMPOSTOR_HEAD = 1.64;
 const pos = new Vector3();
 const temp = new Vector3();
 const v = new Vector3();

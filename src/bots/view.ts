@@ -14,7 +14,7 @@ export interface Angles {
  * the shoulder point, so solve from there; recoil is not included.
  */
 export function anglesTo(actor: Actor, point: Vec3): Angles {
-  const height = actor.pos.y + actor.viewHeight + CAMERA.lift;
+  const height = actor.pos.y + actor.viewHeight + actor.stepLag + CAMERA.lift;
   const side = (CAMERA.shoulder + (CAMERA.adsShoulder - CAMERA.shoulder) * actor.aimBlend) * actor.shoulder;
   let yaw = yawFromDir(point.x - actor.pos.x, point.z - actor.pos.z);
   let pitch = 0;

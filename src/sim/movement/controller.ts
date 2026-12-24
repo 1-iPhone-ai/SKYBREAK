@@ -8,9 +8,10 @@
  *
  * OWNER: movement subsystem.
  */
+import { clamp } from '../../shared/math';
 import { canExitFlight, exitFlight } from '../match/flight';
 import type { Sim } from '../sim';
-import { MOVEMENT } from '../tuning';
+import { CAMERA, MOVEMENT } from '../tuning';
 import type { Actor, ActorCommand, MoveState } from '../types';
 import { stepAir } from './air';
 import { readWish, type Tick } from './context';
@@ -30,6 +31,12 @@ function updateTimers(actor: Actor, cmd: ActorCommand, dt: number): void {
   actor.jumpBuffer = cmd.jumpPressed ? MOVEMENT.jumpBuffer : Math.max(0, actor.jumpBuffer - dt);
   if (!actor.grounded) actor.coyote = Math.max(0, actor.coyote - dt);
   if (actor.move !== 'slide') actor.slideCooldown = Math.max(0, actor.slideCooldown - dt);
+}
+
+/** Kerbs and stair steps move the body at once; the eye catches up over a few ticks. */
+function updateStepLag(actor: Actor, rise: number, run: number, dt: number): void {
+  if (actor.grounded && Math.abs(rise) > run * 1.25 + 0.04 && Math.abs(rise) < 1.5) actor.stepLag -= rise;
+  actor.stepLag = Math.abs(actor.stepLag) < 1e-3 ? 0 : clamp(actor.stepLag * Math.exp(-CAMERA.stepRate * dt), -1, 1);
 }
 
 /** Crouch, slide and sprint intent, applied before the body moves. */
@@ -86,6 +93,7 @@ export function stepMovement(sim: Sim, actor: Actor, cmd: ActorCommand, dt: numb
   updateTimers(actor, cmd, dt);
   const tick: Tick = { sim, world: sim.world, actor, cmd, memory: memoryOf(actor), wish: readWish(actor.yaw, cmd), dt };
   const startX = actor.pos.x;
+  const startY = actor.pos.y;
   const startZ = actor.pos.z;
 
   updateUpdraft(tick);
@@ -98,5 +106,7 @@ export function stepMovement(sim: Sim, actor: Actor, cmd: ActorCommand, dt: numb
   actor.wading = inWater ? Math.max(0, sim.world.waterLevel - actor.pos.y) : 0;
   updateStamina(actor, dt);
   updateViewHeight(actor, dt);
-  updateFootsteps(tick, Math.hypot(actor.pos.x - startX, actor.pos.z - startZ));
+  const run = Math.hypot(actor.pos.x - startX, actor.pos.z - startZ);
+  updateStepLag(actor, actor.pos.y - startY, run, dt);
+  updateFootsteps(tick, run);
 }

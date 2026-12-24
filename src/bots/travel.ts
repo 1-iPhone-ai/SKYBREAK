@@ -97,16 +97,15 @@ export class Travel {
         return 'waiting';
       }
     }
-    // Perched where the grid sees no way off (say, on someone's ramp): make for the goal regardless.
+    // Somewhere the grid sees no way out of (say, on someone's ramp): make for the goal regardless.
     if (this.sealed(sim, actor)) return this.scramble(frame, actor, intent, to);
     return this.follow(frame, actor, intent, radius, options.sprint === true);
   }
 
-  /** Whether the last plan led nowhere at all from a perch low enough to jump down from. */
+  /** Whether the last plan led nowhere at all, and not from too high up to simply walk on. */
   private sealed(sim: Sim, actor: Actor): boolean {
     if (!this.partial || this.steps.length !== 1 || distXZ(this.steps[0]!, this.from) > 1) return false;
-    const drop = this.from.y - sim.world.terrain.heightAt(this.from.x, this.from.z);
-    return actor.grounded && drop > 2 && drop < MAX_JUMP_DOWN;
+    return actor.grounded && this.from.y - sim.world.terrain.heightAt(this.from.x, this.from.z) < MAX_JUMP_DOWN;
   }
 
   /** Heads straight for `to`, taking whatever hop or drop lies between. */
@@ -116,7 +115,7 @@ export class Travel {
     const d = Math.max(1e-6, Math.hypot(dx, dz));
     intent.moveX = dx / d;
     intent.moveZ = dz / d;
-    // Off the perch: plan afresh from wherever this has led.
+    // Clear of the spot: plan afresh from wherever this has led.
     if (distXZ(actor.pos, this.from) > 2 || Math.abs(actor.pos.y - this.from.y) > 1.5) this.to = null;
     return this.unstick(frame, actor, intent);
   }
@@ -153,6 +152,8 @@ export class Travel {
       const precise = next !== undefined && next.link !== 'walk' && next.link !== 'swim';
       const passed = !precise && d < 1 && (step.x - this.from.x) * dx + (step.z - this.from.z) * dz <= 0;
       if (!level || (d >= (precise ? 0.22 : next ? 0.45 : 0.3) && !passed)) break;
+      // Nor on the way onto a ramp or stair: cut that corner and the way up can run into its side.
+      if (next && d >= 0.22 && Math.abs(next.y - step.y) > 0.6 && !frame.sim.nav.pathValid(pos, [next], { permanentOnly: this.permanent })) break;
       this.from = v3(step.x, step.y, step.z);
       this.index++;
       this.climbed = false;
@@ -198,14 +199,18 @@ export class Travel {
         intent.jump = true;
         if (findInteraction(frame.sim, actor)?.kind === 'door') intent.buttons.interactPressed = true;
         if (this.stalls >= 2) {
-          // Not something to hop over, then: perhaps something overhead.
+          // Not something to hop over, then: perhaps something overhead, or a wall built across the way.
           this.duckUntil = time + 1.2;
           this.avoid = { x: actor.pos.x + intent.moveX, z: actor.pos.z + intent.moveZ, until: time + 30 };
           this.to = null;
         }
       }
     }
-    if (time < this.duckUntil) intent.crouch = true;
+    if (time < this.duckUntil) {
+      intent.crouch = true;
+      intent.faceMove = true;
+      if (frame.tick % 36 === 0) intent.buttons.meleePressed = true;
+    }
     if (this.detour && time < this.detour.until) {
       intent.moveX = this.detour.x;
       intent.moveZ = this.detour.z;

@@ -2,18 +2,25 @@
  * Drop ship flight path and exit.
  *
  * The ship crosses the island once on a seeded straight line. Riders may leave
- * whenever `canExitFlight` allows it and are put off the ship at the far end.
+ * whenever `canExitFlight` allows it; anyone still aboard is put off over the
+ * last dry land on the line, not out at sea.
  *
  * OWNER: match subsystem.
  */
 import { copy, v3, yawFromDir, type Vec3 } from '../../shared/math';
 import type { Sim } from '../sim';
-import { FLIGHT } from '../tuning';
+import { groundAt } from '../movement/physics';
+import { FLIGHT, MOVEMENT } from '../tuning';
 import type { Actor, FlightState } from '../types';
+import { isDryGround } from './zones';
 
 /** Spiral step between riders, so no two leave from the same spot. */
 const SPREAD_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const EPS = 1e-9;
+/** Share of the flight after which stragglers may already be put off. */
+const EARLIEST_PUT_OFF = 0.4;
+/** Most height a self-opening wingsuit gives up before it settles into its glide (metres). */
+const OPENING_LOSS = 18;
 
 /** Creates the seeded flight and puts every actor aboard at its start. */
 export function createFlight(sim: Sim): FlightState {
@@ -33,6 +40,7 @@ export function createFlight(sim: Sim): FlightState {
     t: 0,
     active: true,
   };
+  flight.putOffAt = lastDryPass(sim, flight);
 
   const velocity = flightVelocity(flight);
   const yaw = yawFromDir(velocity.x, velocity.z);
@@ -43,6 +51,61 @@ export function createFlight(sim: Sim): FlightState {
     copy(a.prevPos, a.pos);
   }
   return flight;
+}
+
+/** The latest moment from which even a rider who then does nothing comes down on land. */
+function lastDryPass(sim: Sim, f: FlightState): number {
+  const v = flightVelocity(f);
+  const speed = Math.hypot(v.x, v.z);
+  const dirX = v.x / speed;
+  const dirZ = v.z / speed;
+  let best = f.duration / 2;
+  let fewest = Infinity;
+  // Latest first: the first wholly dry pass wins, else the least wet one.
+  for (let t = f.duration; t > f.duration * EARLIEST_PUT_OFF; t -= 0.25) {
+    const wet = wetSpots(sim, flightPosition(f, t), dirX, dirZ);
+    if (wet === 0) return t;
+    if (wet < fewest) {
+      fewest = wet;
+      best = t;
+    }
+  }
+  return best;
+}
+
+/**
+ * How much of the range the self-opening wingsuit can carry riders put off here
+ * is water. It opens above whatever is under each of them (water, ground, a
+ * roof) and gives up a varying amount of height doing so.
+ */
+function wetSpots(sim: Sim, from: Vec3, dirX: number, dirZ: number): number {
+  const { world } = sim;
+  const r = FLIGHT.exitSpread;
+  // Riders are spread about this point and drift a little on before they open.
+  const beneath: number[] = [];
+  for (const along of [-r, 0, r, 2 * r, 3 * r]) {
+    for (const across of [-r, 0, r]) {
+      const x = from.x + dirX * along - dirZ * across;
+      const z = from.z + dirZ * along + dirX * across;
+      beneath.push(Math.max(world.waterLevel, groundAt(world, x, z, from.y).y));
+    }
+  }
+  const near = glideReach(sim, from, dirX, dirZ, Math.min(...beneath) + MOVEMENT.autoDeployAgl - OPENING_LOSS);
+  const far = glideReach(sim, from, dirX, dirZ, Math.max(...beneath) + MOVEMENT.autoDeployAgl);
+  if (near === null || far === null) return Infinity;
+  let wet = 0;
+  for (let d = near; d < far + 10; d += 10) if (!isDryGround(sim, from.x + dirX * d, from.z + dirZ * d)) wet++;
+  return wet;
+}
+
+/** Distance a glide starting at this height covers, or null if it would fly into a cliff. */
+function glideReach(sim: Sim, from: Vec3, dirX: number, dirZ: number, height: number): number | null {
+  const { terrain, waterLevel } = sim.world;
+  const ground = (d: number) => Math.max(waterLevel, terrain.heightAt(from.x + dirX * d, from.z + dirZ * d));
+  const slope = MOVEMENT.glideSink / MOVEMENT.glideSpeed;
+  let d = 0;
+  while (height - d * slope > ground(d)) d += 4;
+  return d > 0 && ground(d) - ground(d - 4) > 3 ? null : d;
 }
 
 export function flightPosition(f: FlightState, t = f.t): Vec3 {
@@ -78,12 +141,12 @@ export function stepFlight(sim: Sim, dt: number): void {
   for (const a of sim.actors) {
     if (a.alive && a.move === 'transport') ride(a, position, velocity);
   }
-  if (f.t >= f.duration - EPS) {
+  if (f.t >= (f.putOffAt ?? f.duration) - EPS) {
     for (const a of sim.actors) {
       if (a.alive && a.move === 'transport') exitFlight(sim, a);
     }
-    f.active = false;
   }
+  if (f.t >= f.duration - EPS) f.active = false;
 }
 
 /**

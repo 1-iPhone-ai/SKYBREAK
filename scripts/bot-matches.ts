@@ -11,7 +11,7 @@
  *   npm run matches -- --perf                          tick times at 16, 32, 64 and 100
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { cpus } from 'node:os';
+import { cpus, loadavg } from 'node:os';
 import { parseArgs } from 'node:util';
 import { createBots, type BotController } from '../src/bots';
 import { buildIsland } from '../src/map/island';
@@ -459,6 +459,8 @@ function summary(ruleset: Ruleset, matches: MatchRecord[]): string {
 
 /** Times every tick of `seconds` of play, from tick `from` on. */
 function time(mode: ModeController, extra: BotController | null, seconds: number) {
+  // Building the navigation grid is a one-off loading cost, not part of a tick.
+  mode.sim.nav.refresh();
   const out: (ActorCommand | null)[] = mode.sim.actors.map(() => null);
   const sim: number[] = [];
   const bots: number[] = [];
@@ -473,7 +475,14 @@ function time(mode: ModeController, extra: BotController | null, seconds: number
 }
 
 function perf(seed: number, ruleset: Ruleset, difficulty: Difficulty): void {
-  console.log(`Headless Node ${process.version} on ${cpus().length} x ${cpus()[0]!.model}; seed ${seed}, ${ruleset}; ms per 60 Hz tick (median/p95).`);
+  const probe = createLateFight(map, { ruleset, seed, difficulty }).sim;
+  const t0 = performance.now();
+  probe.nav.refresh();
+  const grid = Math.round(performance.now() - t0);
+  console.log(
+    `Headless Node ${process.version} on ${cpus().length} x ${cpus()[0]!.model}, load ${loadavg()[0]!.toFixed(1)}; seed ${seed}, ${ruleset}; ` +
+      `navigation grid ${grid} ms once; ms per 60 Hz tick (median/p95).`,
+  );
   const rows: (string | number)[][] = [];
   for (const population of [16, 32, 64, 100]) {
     const { mode, extra } = lobby(ruleset, seed, population, difficulty);

@@ -482,6 +482,9 @@ export const CAMERA = {
   /** Distance the lens keeps from any surface it is pulled in against. */
   clearance: 0.2,
   adsTime: 0.14,
+  /** How fast (1/s) the view crosses to the other shoulder and settles after a step. */
+  swapRate: 13,
+  stepRate: 12,
 } as const;
 
 /** Weapon handling shared by every gun (per-weapon values live in WEAPONS). */

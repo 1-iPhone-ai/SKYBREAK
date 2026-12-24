@@ -9,20 +9,6 @@ import { BufferAttribute, BufferGeometry, Color, Matrix4 } from 'three';
 import { GeoBuilder, type FaceStyle } from '../geo/builder';
 import { col } from '../palette';
 
-export const SKELETON = {
-  pelvis: 0.93,
-  waist: 1.0,
-  neck: 1.47,
-  shoulderX: 0.225,
-  shoulderY: 1.38,
-  hipX: 0.1,
-  hipY: 0.92,
-  thigh: 0.43,
-  shin: 0.43,
-  upperArm: 0.29,
-  forearm: 0.31,
-} as const;
-
 /** Weapon handling points relative to the right-hand grip (weapon space). */
 export const WEAPON_POINTS = {
   carbine: { fore: [0, -0.015, -0.27], muzzle: [0, 0.045, -0.56], stock: 0.2 },

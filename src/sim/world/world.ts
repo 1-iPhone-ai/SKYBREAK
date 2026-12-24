@@ -103,6 +103,11 @@ export class World {
     return this.byId.size;
   }
 
+  /** Id of the most recently added collider. Ids only grow and are never reused. */
+  get lastId(): number {
+    return this.nextId - 1;
+  }
+
   /** Changed XZ regions since `seq`; consumers (navigation, renderer) keep their own cursor. */
   changesSince(seq: number): { regions: Box2[]; seq: number } {
     const regions: Box2[] = [];

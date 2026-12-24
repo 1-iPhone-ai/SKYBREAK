@@ -2,8 +2,9 @@
 import { clone, copy, forwardXZ, set } from '../../shared/math';
 import { MOVEMENT } from '../tuning';
 import type { MantleState, MoveState } from '../types';
+import type { World } from '../world/world';
 import type { Tick } from './context';
-import { climbHeight, mantlePoint, planLedge, type LedgeLimits, type LedgePlan } from './ledge';
+import { climbHeight, mantlePoint, pathClear, planLedge, type LedgeLimits, type LedgePlan } from './ledge';
 import { groundAt } from './physics';
 import { requestHeight, setHeight, settleStance } from './stance';
 import { enterAir, enterGround } from './transitions';
@@ -52,6 +53,7 @@ function enterMantle(tick: Tick, plan: LedgePlan): void {
     from: clone(plan.from),
     t: 0,
     duration: plan.kind === 'vault' ? MOVEMENT.vaultDuration : MOVEMENT.mantleDuration,
+    checkedId: sim.world.lastId,
   };
   actor.move = 'mantle';
   actor.grounded = false;
@@ -65,11 +67,19 @@ function enterMantle(tick: Tick, plan: LedgePlan): void {
   sim.emit({ type: 'mantle', actor: actor.id, pos: clone(actor.pos), kind: plan.kind });
 }
 
+/** Whether something added since the last look now stands across the rest of the climb. */
+function builtAcross(world: World, mantle: MantleState): boolean {
+  const { checkedId } = mantle;
+  if (world.lastId === checkedId) return false;
+  mantle.checkedId = world.lastId;
+  return !pathClear(world, mantle, (c) => c.id <= checkedId, mantle.t / mantle.duration);
+}
+
 export function stepMantle(tick: Tick): MoveState | null {
   const { sim, actor, dt } = tick;
   const mantle = actor.mantle;
-  // A broken or edited ledge drops the climber.
-  if (!mantle || (mantle.ledgeId !== null && !sim.world.get(mantle.ledgeId))) {
+  // A broken or edited ledge drops the climber, and so does anything built across the way.
+  if (!mantle || (mantle.ledgeId !== null && !sim.world.get(mantle.ledgeId)) || builtAcross(sim.world, mantle)) {
     actor.mantle = null;
     set(actor.vel, 0, 0, 0);
     enterAir(actor, true);

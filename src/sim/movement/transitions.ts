@@ -22,6 +22,8 @@ import { requestHeight } from './stance';
 
 /** Stands on a floor. */
 export function enterGround(actor: Actor, ground: GroundHit): void {
+  // Touching down spends an updraft's redeploy window; a falling tower's grace (autoDeploy) stays.
+  if (actor.move !== 'ground' && !actor.autoDeploy) actor.deployWindow = 0;
   actor.pos.y = ground.y;
   actor.vel.y = 0;
   actor.move = 'ground';
@@ -61,13 +63,15 @@ export function tryJump(tick: Tick): boolean {
 /** Touches down. `impact` is the downward speed; wingsuit landings are `safe`. */
 export function land(tick: Tick, ground: GroundHit, impact: number, safe: boolean): void {
   const { sim, world, actor, memory } = tick;
+  // A rider dropped too low for the wingsuit to open is still covered by the tower's grace.
+  const graced = actor.autoDeploy && actor.deployWindow > 0;
   enterGround(actor, ground);
   actor.autoDeploy = false;
   memory.stride = 0;
   if (impact > MOVEMENT.landEventSpeed) {
     sim.emit({ type: 'land', actor: actor.id, pos: clone(actor.pos), surface: footing(world, actor), speed: impact });
   }
-  if (safe || impact <= MOVEMENT.fallSafeSpeed) return;
+  if (safe || graced || impact <= MOVEMENT.fallSafeSpeed) return;
   sim.queueDamage({
     target: actor.id,
     amount: (impact - MOVEMENT.fallSafeSpeed) * MOVEMENT.fallDamagePerSpeed,

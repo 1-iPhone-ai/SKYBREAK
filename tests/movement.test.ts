@@ -510,6 +510,24 @@ describe('vaulting and mantling', () => {
     expect(s.a.pos.y).toBe(0);
     expect(s.a.health).toBe(100);
   });
+
+  it('is stopped by a wall built across the way, not by building further off', () => {
+    const rail = box(0, 4, -3.56, -3.44, 0, 0.9);
+    // Grid line -1 (z = -4) crosses the vault; line -3 (z = -12) is beyond it.
+    for (const [line, stopped] of [[-1, true], [-3, false]] as const) {
+      const sim = makeSim({ count: 2, map: flatMap({ half: 128, colliders: [rail] }) });
+      const [a, b] = sim.actors as [Actor, Actor];
+      b.inventory.salvage = 500;
+      sim.placeActor(a, at(2, 0, -2.95), 0);
+      sim.placeActor(b, at(2, 0, -7), Math.PI);
+      run(sim, 1, () => [jumpAt(0, forward)(0)]);
+      expect(a.mantle?.kind).toBe('vault');
+      run(sim, 2);
+      expect(sim.build.placeAt(b, sim.build.placementAt(b, 'wall', 0, line, 'x', 0, 0))).not.toBeNull();
+      run(sim, seconds(0.7));
+      expect([a.move, a.pos.z > -3.45]).toEqual(['ground', stopped]);
+    }
+  });
 });
 
 describe('climbing inside structures', () => {
@@ -703,6 +721,24 @@ describe('wingsuit and updraft', () => {
       s.drive(1, () => ({ jumpPressed: true }));
       expect(s.a.move).toBe(expected);
     }
+  });
+
+  it('spends the lift window on touching down, so it cannot be opened off a roof', () => {
+    const s = stage({ half: 128, colliders: [box(3, 7, -3, 3, 11.5, 12)] });
+    s.sim.env.updraftAt = (p) => Math.hypot(p.x, p.z) < 2 && p.y < 13;
+    s.drive(seconds(3), () => ({}), () => s.a.pos.y > 12.5);
+    s.drive(seconds(3), () => ({ moveX: 1 }), () => s.a.grounded);
+    expect(s.a.pos.y).toBe(12);
+    s.drive(seconds(2), () => ({ moveX: 1 }), () => !s.a.grounded);
+    expect(s.a.move).toBe('air');
+    s.drive(1, () => ({ jumpPressed: true }));
+    expect(s.a.move).toBe('air');
+
+    // Pulling up onto a ledge is touching down too.
+    const climb = stage({ colliders: [box(-3, 3, -7, -1, 0, 1.5)] }, at(0, 0, -0.35));
+    climb.a.deployWindow = M.updraftDeployWindow;
+    climb.drive(seconds(1), jumpAt(0, forward));
+    expect([climb.a.move, climb.a.pos.y, climb.a.deployWindow]).toEqual(['ground', 1.5, 0]);
   });
 
   it('leaves the drop ship on a jump press', () => {

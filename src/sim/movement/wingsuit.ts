@@ -19,6 +19,8 @@ export function updateUpdraft(tick: Tick): void {
   actor.inUpdraft = actor.move !== 'mantle' && sim.env.updraftAt(actor.pos);
   if (!actor.inUpdraft) {
     actor.deployWindow = Math.max(0, actor.deployWindow - dt);
+    // A tower's grace ends with its window, however the rider spent it.
+    if (actor.deployWindow === 0) actor.autoDeploy = false;
     return;
   }
   actor.deployWindow = Math.max(actor.deployWindow, MOVEMENT.updraftDeployWindow);

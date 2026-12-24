@@ -848,6 +848,23 @@ describe('editing', () => {
     expect(sim.build.tryEdit(a, floor.id, bits(0, 1))).toBeNull();
   });
 
+  it('refuses to cut a wall loose as a strip in the air, unless a neighbour holds it', () => {
+    const strip = bits(3, 4, 5, 6, 7, 8);
+    for (const level of [0, 1]) {
+      const sim = arena();
+      let wall = put(sim, 0, 'wall', 0, 0);
+      if (level === 1) wall = put(sim, 0, 'wall', 0, 0, 3);
+      expect(wall.y).toBe(level * BUILD.level);
+      expect(sim.build.tryEdit(sim.actor(0), wall.id, strip)).toBe(EDIT_REASONS.support);
+      // One full column still reaches the floor.
+      expect(sim.build.tryEdit(sim.actor(0), wall.id, bits(3, 4, 6, 7))).toBeNull();
+    }
+    const sim = arena();
+    put(sim, 0, 'wall', 1, 0);
+    const wall = put(sim, 0, 'wall', 0, 0);
+    expect(sim.build.tryEdit(sim.actor(0), wall.id, strip)).toBeNull();
+  });
+
   it('updates support on the same tick: a lowered wall no longer holds the floor above', () => {
     const sim = arena();
     const wall = put(sim, 0, 'wall', 0, 0);

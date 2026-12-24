@@ -40,6 +40,8 @@ export function createActor(id: number, spec: PlayerSpec, ruleset: Ruleset): Act
     viewHeight: MOVEMENT.standView,
     height: MOVEMENT.standHeight,
     shoulder: 1,
+    shoulderSwap: 0,
+    stepLag: 0,
     aiming: false,
     aimBlend: 0,
     health: HEALTH.max,

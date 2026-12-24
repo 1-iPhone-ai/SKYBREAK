@@ -1,20 +1,27 @@
 /**
  * Camera rig. Follow mode uses the simulation's `cameraPose`, so the reticle
- * shows exactly what a shot verifies; this adds smoothing that never delays
- * look input (step ups, height, shoulder swap, easing out of obstructions),
- * the drop ship and air views, shake, and the cinematic orbit.
+ * shows exactly what a shot verifies. Step ups, height and shoulder swaps are
+ * smoothed there; this interpolates them between ticks, eases out of
+ * obstructions along the view (never off the line shots are aimed along), and
+ * adds the drop ship and air views, shake, and the cinematic orbit.
  */
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { Settings } from '../app/settings';
 import type { MapData } from '../map/types';
 import type { Vec3 } from '../shared/math';
-import { cameraPose } from '../sim/combat/aim';
+import { cameraPose, lensFloor } from '../sim/combat/aim';
 import { equippedWeapon } from '../sim/combat/handling';
 import { flightPosition } from '../sim/match/flight';
 import type { Sim } from '../sim/sim';
 import { SIM_DT, WEAPONS } from '../sim/tuning';
 import type { Actor } from '../sim/types';
 import type { ViewState } from './types';
+
+interface Eye {
+  viewHeight: number;
+  stepLag: number;
+  side: number;
+}
 
 const eye = new Vector3();
 const look = new Vector3();
@@ -29,9 +36,10 @@ export class CameraRig {
   scoped = false;
 
   private followId = -1;
-  private viewHeight = 1.6;
-  private shoulder = 1;
-  private stepOffset = 0;
+  /** Eye height, step lag and shoulder side now and a tick ago, to draw between them. */
+  private tick = -1;
+  private was: Eye = { viewHeight: 1.6, stepLag: 0, side: 1 };
+  private now: Eye = this.was;
   private readonly last = new Vector3();
   private distance = -1;
   private pull = 0;
@@ -117,29 +125,23 @@ export class CameraRig {
     const ease = (rate: number) => 1 - Math.exp(-rate * dt);
 
     const jumped = this.followId !== actor.id || this.last.distanceToSquared(eye.set(x, y, z)) > 36;
+    const latest = { viewHeight: actor.viewHeight, stepLag: actor.stepLag, side: actor.shoulder * (1 - 2 * actor.shoulderSwap) };
     if (jumped) {
       this.followId = actor.id;
-      this.viewHeight = actor.viewHeight;
-      this.shoulder = actor.shoulder;
-      this.stepOffset = 0;
+      this.now = latest;
       this.distance = -1;
       this.pull = 0;
-    } else if (actor.grounded) {
-      // Kerbs and stair steps move the body at once; let the camera catch up.
-      const run = Math.hypot(x - this.last.x, z - this.last.z);
-      const rise = y - this.last.y;
-      if (Math.abs(rise) > run * 1.25 + 0.04 && Math.abs(rise) < 1.5) this.stepOffset -= rise;
     }
+    if (jumped || sim.tick !== this.tick) this.was = this.now;
+    this.tick = sim.tick;
+    this.now = latest;
     this.last.set(x, y, z);
-    this.stepOffset = Math.max(-1, Math.min(1, this.stepOffset * Math.exp(-12 * dt)));
-    this.viewHeight += (actor.viewHeight - this.viewHeight) * ease(18);
-    this.shoulder += (actor.shoulder - this.shoulder) * ease(13);
-    // Never exactly zero: the sim camera needs a side to step toward.
-    if (Math.abs(this.shoulder) < 0.03) this.shoulder = actor.shoulder * 0.03;
+    const between = (k: keyof Eye) => this.was[k] + (this.now[k] - this.was[k]) * alpha;
 
     const proxy = Object.create(actor) as Actor;
-    proxy.shoulder = this.shoulder as Actor['shoulder'];
-    const pose = cameraPose(world, proxy, { x, y: y + this.stepOffset, z }, this.viewHeight, { yaw, pitch });
+    proxy.stepLag = between('stepLag');
+    proxy.shoulderSwap = (1 - between('side') * actor.shoulder) / 2;
+    const pose = cameraPose(world, proxy, { x, y, z }, between('viewHeight'), { yaw, pitch });
     const dir = pose.dir;
     this.focus.set(x, y, z);
 
@@ -169,32 +171,26 @@ export class CameraRig {
       const d = hit ? Math.max(0.35, hit.t - 0.25) : want;
       eye.set(pivot.x - dir.x * d, pivot.y - dir.y * d, pivot.z - dir.z * d);
     } else {
-      const pivot = pose.pivot;
-      eye.set(pose.origin.x - pivot.x, pose.origin.y - pivot.y, pose.origin.z - pivot.z);
-      const len = eye.length();
       // Pull in at once when something is in the way, ease back out afterwards.
-      if (this.distance < 0 || len < this.distance) this.distance = len;
-      else this.distance += (len - this.distance) * ease(6);
-      if (len > 1e-4) eye.multiplyScalar(this.distance / len);
-      eye.x += pivot.x;
-      eye.y += pivot.y;
-      eye.z += pivot.z;
+      if (this.distance < 0 || pose.boom < this.distance) this.distance = pose.boom;
+      else this.distance += (pose.boom - this.distance) * ease(6);
+      // The lag is along the view, so the crosshair stays on the line shots are aimed along.
+      eye.set(pose.origin.x, pose.origin.y, pose.origin.z).addScaledVector(look.set(dir.x, dir.y, dir.z), pose.boom - this.distance);
 
       const target = actor.move === 'freefall' ? 5.5 : actor.move === 'glide' ? 4.5 : 0;
       this.pull += (target - this.pull) * ease(2.5);
       if (this.pull > 0.02) {
         const hit = world.raycast(eye, { x: -dir.x, y: -dir.y, z: -dir.z }, this.pull + 0.3, 'solid');
         const d = hit ? Math.max(0, hit.t - 0.3) : this.pull;
+        // The extra rise is off the aim line: it goes before the feet (and the weapon) are down.
+        const height = y - world.groundAt(x, z, y + 0.1, 0.1).y;
         eye.x -= dir.x * d;
-        eye.y -= dir.y * d - d * 0.12;
+        eye.y -= dir.y * d - d * 0.12 * Math.max(0, Math.min(1, (height - 1) / 8));
         eye.z -= dir.z * d;
       }
     }
 
-    // Keep the lens above the ground, and above the surface while swimming.
-    let floor = world.terrain.heightAt(eye.x, eye.z) + 0.15;
-    if (actor.move === 'swim') floor = Math.max(floor, world.waterLevel + 0.22);
-    if (eye.y < floor) eye.y = floor;
+    eye.y = Math.max(eye.y, lensFloor(world, actor, eye.x, eye.z));
 
     this.camera.position.copy(eye);
     this.camera.lookAt(eye.x + dir.x, eye.y + dir.y, eye.z + dir.z);

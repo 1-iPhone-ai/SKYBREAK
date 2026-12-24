@@ -128,6 +128,15 @@ export function surfaceHeight(p: PieceShape, x: number, z: number, removed = 0):
   return p.y;
 }
 
+/** Height above a wall's base where column `col` (0..2) starts once edited; Infinity if it is gone. */
+export function wallBottom(removed: number, col: number): number {
+  const tile = BUILD.level / 3;
+  for (let row = 2; row >= 0; row--) {
+    if ((removed & (1 << (row * 3 + col))) === 0) return (2 - row) * tile;
+  }
+  return Infinity;
+}
+
 /** Height of a wall's remaining top above its base. */
 export function wallTop(removed: number): number {
   const tile = BUILD.level / 3;

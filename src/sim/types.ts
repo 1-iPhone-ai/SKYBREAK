@@ -194,6 +194,8 @@ export interface MantleState {
   duration: number;
   /** Collider being climbed; if it disappears the actor drops into 'air'. */
   ledgeId: number | null;
+  /** Newest collider the path has been checked against; a later one may block it. */
+  checkedId: number;
   /** Whether the landing spot only fits a crouched capsule. */
   endCrouched: boolean;
 }
@@ -328,6 +330,10 @@ export interface Actor {
   /** Current collision capsule height. */
   height: number;
   shoulder: 1 | -1;
+  /** Share of a shoulder swap the camera has still to cross (1 just pressed, 0 settled). */
+  shoulderSwap: number;
+  /** What a kerb or stair step has not yet moved the eye, so the view does not jolt. */
+  stepLag: number;
   aiming: boolean;
   /** 0..1 blend toward aim-down-sights. */
   aimBlend: number;
@@ -444,4 +450,6 @@ export interface FlightState {
   duration: number;
   t: number;
   active: boolean;
+  /** When anyone still aboard is put off: the last pass over dry land. */
+  putOffAt?: number;
 }

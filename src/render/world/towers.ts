@@ -196,16 +196,10 @@ export class TowerView {
     braces.add(braceMesh, new Mesh(plates.build({ uv: true }), plateMaterial));
     this.group.add(braces);
 
-    // Broken stump left at the hinge once the mast goes.
+    // Torn foot of the mast, flush with the ground so the fallen span runs clean over it.
+    // What still stands at the hinge has collision, so it is part of each fall's colliders.
     const sb = new GeoBuilder();
-    const stumpStyle = { color: PALETTE.copper, pattern: PATTERN.copper };
-    sb.box(0, -0.2, 0, w + 0.02, 0.75, w + 0.02, stumpStyle);
-    for (let i = 0; i < 9; i++) {
-      const x = (hash3(i, def.id, 1) - 0.5) * w * 1.7;
-      const z = (hash3(i, def.id, 2) - 0.5) * w * 1.7;
-      const tall = 0.25 + hash3(i, def.id, 3) * 0.7;
-      sb.cylinder(x, 0.5, z, 0.16, 0.02, tall, 4, { color: PALETTE.copperDark }, { top: false, bottom: false }, i);
-    }
+    sb.box(0, -0.45, 0, w + 0.02, 0.5, w + 0.02, { color: PALETTE.copperDark, pattern: PATTERN.copper });
     const stump = new Mesh(sb.build({ pattern: true }), this.surface);
     stump.position.copy(mast.position);
     stump.castShadow = true;

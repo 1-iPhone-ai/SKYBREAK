@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { v3 } from '../src/shared/math';
 import type { Sim } from '../src/sim/sim';
-import { CONSUMABLES, SIM_DT, TOWER } from '../src/sim/tuning';
+import { CONSUMABLES, MOVEMENT, SIM_DT, TOWER } from '../src/sim/tuning';
 import type { ActorCommand, Piece } from '../src/sim/types';
 import { cmd, makeSim } from './helpers';
 
@@ -106,12 +106,13 @@ describe('sprinting while building', () => {
 });
 
 describe('riders dropped by a falling tower', () => {
-  function drop(autoDeploy: boolean): Sim {
+  function drop(autoDeploy: boolean, height = 28, rise = 0): Sim {
     const sim = makeSim();
     const a = sim.actor(0);
-    sim.placeActor(a, v3(0, 28, 0), 0);
+    sim.placeActor(a, v3(0, height, 0), 0);
     a.move = 'air';
     a.grounded = false;
+    a.vel.y = rise;
     a.deployWindow = TOWER.riderGrace;
     a.autoDeploy = autoDeploy;
     drive(sim, seconds(6));
@@ -125,5 +126,22 @@ describe('riders dropped by a falling tower', () => {
 
   it('does not open it for an ordinary drop with the same window', () => {
     expect(drop(false).actor(0).health).toBeLessThan(100);
+  });
+
+  it('takes no harm when the lift dies too low for the wingsuit to open', () => {
+    // Coasting up off a dead lift: too fast on the way down, too near the floor to deploy.
+    for (const height of [2.6, 3.1, 3.7]) {
+      expect(drop(true, height, MOVEMENT.updraftLiftSpeed).actor(0).health).toBe(100);
+      expect(drop(false, height, MOVEMENT.updraftLiftSpeed).actor(0).health).toBeLessThan(100);
+    }
+  });
+
+  it('ends the grace with its window, even for someone who never left the ground', () => {
+    const sim = makeSim();
+    const a = sim.actor(0);
+    a.deployWindow = TOWER.riderGrace;
+    a.autoDeploy = true;
+    drive(sim, seconds(TOWER.riderGrace + 0.1));
+    expect([a.move, a.deployWindow, a.autoDeploy]).toEqual(['ground', 0, false]);
   });
 });
