@@ -12,11 +12,11 @@ no GPU, no physical controller and no touch device.
 | `npm test` | 800 tests in 23 files pass |
 | `npm run build` | Passes |
 | `npm run smoke` | 17/17 steps: every mode in both rulesets, landing, restarts, taking a weapon from the rack, starting and pausing a match from the controller, controller loss, a lost and restored graphics context, settings at 1024×640 and 1920×1080, a browser without WebGL 2, and the touch controls on an emulated phone; no shader compiled during play, no console errors and no requests off the machine |
-| `npm run menus` | 4/4 runs (keyboard and simulated DualSense at 1024×640 and 1920×1080): every control on the home, practice, pause and five settings screens is reached with the arrows or d-pad and is on screen when focused, a slider adjusts and is saved, and back and resume work |
+| `npm run menus` | 4/4 runs (keyboard and simulated DualSense at 1024×640 and 1920×1080): every control on the home, practice, five settings, touch layout, pause and drill results screens is reached with the arrows or d-pad and is on screen when focused, a slider adjusts and is saved, back and resume work, and a rematch starts from the results |
 | `npm run sequences` | See the next section |
 | `npm run playthrough` | Both rulesets (seed 7, easy bots): landed, picked up a weapon, felled the mast, hit a bot, spectated another contestant, restarted twice (player, inventory, pieces, masts and contestant count all reset); no console errors and no growth in the listeners on the window, document and canvases |
 | `npm run screenshots` | The gorge before and after the collapse in both rulesets, and a live duel in each |
-| `npm run test:audio` | 20/20 checks: 17 render sound offline, one in a live audio context, two watch for page errors and outside requests |
+| `npm run test:audio` | 20/20 checks: one decodes every clip, 16 render sound offline, one runs in a live audio context, two watch for page errors and outside requests |
 
 ## Practice sequences by device
 
@@ -84,7 +84,8 @@ Frame and work are milliseconds, median / 95th percentile. "Work" is the time
 inside the game's frame callback (simulation ticks, bots, HUD and draw
 submission); at these frame rates each frame runs five ticks. "Sim" and "bots"
 are mean milliseconds per 1/60 s tick over the last 600 ticks (10 s of game
-time): bot decisions count as "bots", the rest of the tick as "sim".
+time), or over every tick since the match began where fewer had run (9 of these
+16 rows): bot decisions count as "bots", the rest of the tick as "sim".
 
 Two scenarios. **Drop** is the start of an ordinary match; the game runs slower
 than real time here, so 30 s only reaches the drop ship and the first jumps.
@@ -135,7 +136,8 @@ tick in brackets.
 | Late fight, 30 s | 100 | 1.72 / 7.70 (30) | 2.34 / 6.47 (26) |
 
 Some single ticks take longer than the 16.7 ms a 60 FPS frame has. Building
-the navigation grid took about 1 s, once per run.
+the navigation grid takes about 1 s for each new match, behind the loading
+screen.
 
 ## Screenshots
 

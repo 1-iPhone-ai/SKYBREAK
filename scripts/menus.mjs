@@ -2,8 +2,9 @@
 /**
  * Menu navigation with the keyboard and with a simulated DualSense at a compact
  * and a wide desktop size: every control on the home, practice, settings (each
- * tab) and pause screens can be reached with the arrows or d-pad and is on
- * screen when focused, a slider adjusts, and accept and back work.
+ * tab), touch layout, pause and results screens can be reached with the arrows
+ * or d-pad and is on screen when focused, a slider adjusts, accept and back
+ * work, and a rematch starts from the results.
  *
  * The page is rendered at a quarter of the resolution so that software WebGL
  * keeps up; the layout, which is what is under test, is the same.
@@ -87,8 +88,9 @@ function toUntried(edges, start, directions) {
 
 /**
  * Moves the focus every way it can go until nothing new turns up, or until it
- * lands on the control named `target`. Left and right are not pressed on
- * sliders, switches and choices, where they change the value.
+ * lands on the control named `target` (a name, or a pattern for one). Left and
+ * right are not pressed on sliders, switches and choices, where they change the
+ * value.
  */
 async function walk(page, device, target = null) {
   let state = await scan(page);
@@ -107,7 +109,8 @@ async function walk(page, device, target = null) {
   };
   note(state);
   let at = state.focus;
-  const found = () => target !== null && controls.get(at)?.name === target;
+  const named = (name = '') => (target instanceof RegExp ? target.test(name) : name === target);
+  const found = () => target !== null && named(controls.get(at)?.name);
   for (let presses = 0; presses < 2000 && !found(); ) {
     const path = toUntried(edges, at, directions);
     if (!path) break;
@@ -205,6 +208,12 @@ try {
         const unseen = TABS.filter((t) => !visited.has(t));
         if (unseen.length) run.problems.push(`settings: never showed ${unseen.join(', ')}`);
         if (!sliderChecked) run.problems.push('no slider found to adjust');
+        // Back round on the first tab, which also holds the way into the touch layout.
+        await choose(page, device, 'Edit layout');
+        await screenIs(page, 'touchLayout');
+        await checkScreen(page, device, 'touch layout', run.problems, run.screens);
+        await send(page, device, 'back');
+        await screenIs(page, 'settings');
         await send(page, device, 'back');
         await screenIs(page, 'home');
         await choose(page, device, 'Practice');
@@ -220,6 +229,19 @@ try {
         await checkScreen(page, device, 'pause', run.problems, run.screens);
         await choose(page, device, 'Resume');
         await until(page, (s) => s.state === 'playing', { label: 'resume' });
+        // The results, reached by leaving the drill's rival to win.
+        await send(page, device, 'pause');
+        await screenIs(page, 'pause');
+        await choose(page, device, 'Quit to menu');
+        await screenIs(page, 'home');
+        await choose(page, device, 'Practice');
+        await screenIs(page, 'practice');
+        await choose(page, device, /^1v1 drill/i);
+        await until(page, (s) => s.screen === 'results', { timeout: 420_000, every: 1000, label: 'the drill to end' });
+        await checkScreen(page, device, 'results', run.problems, run.screens);
+        // The button's name ends with its key on whichever device is in use.
+        await choose(page, device, /^Rematch/);
+        await until(page, (s) => s.state === 'playing' && s.mode === 'drill', { timeout: 60_000, label: 'a rematch from the results' });
       } catch (err) {
         run.problems.push(err.message.split('\n')[0]);
       } finally {

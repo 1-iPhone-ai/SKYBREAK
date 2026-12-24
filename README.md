@@ -129,7 +129,7 @@ worst a short swim from it.
 | --- | --- | --- |
 | Enter or leave Build | F | Tap Circle |
 | Wall / floor / ramp / roof | Z / X / B / T | R2 / R1 / L2 / L1 |
-| Place | Left mouse, after picking the piece (hold to keep placing) | The piece button: press to preview, release to place |
+| Place | Left mouse, after picking the piece (hold to keep placing) | The piece button: press to preview, release to place (held past about 0.3 s, it places at once and keeps placing) |
 | Rotate / repair | R / H | Triangle / Square |
 | Dismantle | Hold G | Hold D-pad down |
 | Edit your piece | G in combat, tap G in Build | Hold Circle |
@@ -164,7 +164,7 @@ spectating.
 | `npm test` | Unit and headless simulation tests |
 | `npm run build` | Type check and production build into `dist/` |
 | `npm run smoke` | Browser smoke test of the production build with other hosts blocked |
-| `npm run menus` | Keyboard and simulated DualSense navigation of every menu at compact and wide sizes (about half an hour without a GPU) |
+| `npm run menus` | Keyboard and simulated DualSense navigation of the home, practice, settings, touch layout, pause and results screens at compact and wide sizes (about half an hour without a GPU) |
 | `npm run sequences` | Plays both practice sequences with keyboard and mouse and a simulated DualSense |
 | `npm run matches` | Seeded all-bot matches in both rulesets, headless |
 | `npm run perf` | Browser frame and simulation timings at 16, 32, 64 and 100 |
@@ -182,12 +182,12 @@ download: run `npx playwright install chromium` once first (on Linux add
 
 | Path | Contents |
 | --- | --- |
-| `src/sim/` | The authoritative headless simulation; all tuning is in `src/sim/tuning.ts` |
+| `src/sim/` | The authoritative headless simulation; most tuning is in `src/sim/tuning.ts` |
 | `src/map/` | The hand-authored island |
-| `src/bots/` | Bot perception, decisions and actions |
+| `src/bots/` | Bot perception, decisions and actions; difficulty is in `profile.ts` |
 | `src/modes/` | Solo, practice course, 1v1 drill |
 | `src/render/`, `src/ui/`, `src/input/`, `src/audio/` | The browser client |
-| `src/app/` | The shell that runs the fixed-step loop and connects the two |
+| `src/app/` | The shell that runs the fixed-step loop and connects the two; controller aim slowdown is in `aimFriction.ts` |
 
 The simulation and the interfaces a server-authoritative version would need are
 described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Sound assets and
