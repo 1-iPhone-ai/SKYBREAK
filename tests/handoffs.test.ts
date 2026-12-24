@@ -121,8 +121,8 @@ class Game {
 
   /** Rounds fired from the carbine and scattergun so far. */
   get shots(): { carbine: number; scattergun: number } {
-    const [c, s] = this.me.inventory.slots as [{ mag: number }, { mag: number }];
-    return { carbine: WEAPONS.carbine.magazine - c.mag, scattergun: WEAPONS.scattergun.magazine - s.mag };
+    const mag = (slot: number) => (this.me.inventory.slots[slot] as { mag: number }).mag;
+    return { carbine: WEAPONS.carbine.magazine - mag(0), scattergun: WEAPONS.scattergun.magazine - mag(1) };
   }
 
   get spent(): number {

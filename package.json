@@ -26,6 +26,7 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "audio": "node scripts/generate-audio.mjs",
+    "test:audio": "node scripts/test-audio.mjs",
     "matches": "tsx scripts/bot-matches.ts",
     "balance": "tsx scripts/balance.ts",
     "smoke": "node scripts/smoke.mjs",

@@ -240,6 +240,7 @@ class UiRoot implements Ui, UiEnv {
     this.time += dt;
     this.drill = ctx.mode.drill;
     this.pause.setContext(ctx.mode.kind, ctx.sim.ruleset);
+    this.pause.setUnlimited(ctx.unlimited);
     if (this.current === 'results') this.results.refresh(this.drill);
     if (this.current !== 'hud') return;
     const f = this.frame(ctx, dt);

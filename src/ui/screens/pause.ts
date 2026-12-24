@@ -9,6 +9,8 @@ export class PauseScreen implements ScreenView {
   private readonly resume: HTMLButtonElement;
   private readonly restart: HTMLButtonElement;
   private readonly rematch: HTMLButtonElement;
+  private readonly materials: HTMLButtonElement;
+  private unlimited: boolean | undefined;
   private readonly prompt = h('p', 'sb-sub sb-pause-prompt');
   private readonly badge = h('span', 'sb-badge');
   private readonly hints;
@@ -20,6 +22,12 @@ export class PauseScreen implements ScreenView {
     this.resume = button('Resume', () => env.callbacks.resume(), { class: 'sb-btn sb-btn-primary sb-btn-wide' });
     this.restart = button('Restart', () => env.callbacks.restart(), { class: 'sb-btn sb-btn-wide' });
     this.rematch = button('Rematch same seed', () => env.callbacks.rematch(), { class: 'sb-btn sb-btn-wide' });
+    this.materials = button('', () => {
+      if (this.unlimited === undefined) return;
+      env.callbacks.setUnlimited?.(!this.unlimited);
+      this.setUnlimited(!this.unlimited);
+    }, { class: 'sb-btn sb-btn-wide' });
+    show(this.materials, false);
     this.el = h(
       'section',
       'sb-screen sb-pause sb-dim',
@@ -33,6 +41,7 @@ export class PauseScreen implements ScreenView {
         button('Settings', () => env.go('settings'), { class: 'sb-btn sb-btn-wide' }),
         this.restart,
         this.rematch,
+        this.materials,
         button('Quit to menu', () => env.callbacks.quitToHome(), { class: 'sb-btn sb-btn-wide sb-btn-quiet', sound: 'back' }),
         this.hints.el,
       ),
@@ -42,6 +51,12 @@ export class PauseScreen implements ScreenView {
   setContext(kind: GameModeKind, ruleset: Ruleset): void {
     this.kind = kind;
     this.ruleset = ruleset;
+  }
+
+  setUnlimited(unlimited: boolean | undefined): void {
+    this.unlimited = unlimited;
+    show(this.materials, unlimited !== undefined);
+    setText(this.materials, `Unlimited materials: ${unlimited ? 'On' : 'Off'}`);
   }
 
   setPrompt(text: string): void {

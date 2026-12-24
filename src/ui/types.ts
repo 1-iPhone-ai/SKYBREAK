@@ -27,6 +27,8 @@ export interface UiCallbacks {
   sound(name: 'move' | 'accept' | 'back' | 'error'): void;
   /** Map overlay placed or removed the player's waypoint (null removes it). */
   setWaypoint?(pos: Vec3 | null): void;
+  /** Build practice only: turn free construction on or off. */
+  setUnlimited?(on: boolean): void;
 }
 
 export interface PerfInfo {
@@ -57,6 +59,8 @@ export interface HudContext {
   viewYaw: number;
   botDebug: BotDebug | null;
   perf: PerfInfo | null;
+  /** Set only where free construction can be toggled (Build practice). */
+  unlimited?: boolean;
 }
 
 export interface ResultsReport {
