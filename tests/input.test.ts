@@ -694,6 +694,36 @@ describe('devices', () => {
     expect(off.yaw).toBeCloseTo(base.yaw, 6);
   });
 
+  it('turns the camera for a finger that starts on the game, not one on a button', () => {
+    const rig = new Rig();
+    const finger = (type: string, clientX: number, target: unknown, cancelable = true) =>
+      rig.target.dispatch(type, { target, cancelable, changedTouches: [{ identifier: 4, clientX, clientY: 100 }] });
+    finger('touchstart', 300, {});
+    finger('touchmove', 260, {});
+    finger('touchend', 260, {});
+    expect(rig.input.look.yaw).toBe(0);
+    expect(rig.input.device()).toBe('touch');
+    finger('touchstart', 300, rig.lockElement);
+    expect(finger('touchmove', 260, rig.lockElement).defaultPrevented).toBe(true);
+    const turned = rig.input.look.yaw;
+    expect(turned).toBeGreaterThan(0);
+    // A touch the browser has already claimed still turns, without asking to cancel it.
+    expect(finger('touchmove', 220, rig.lockElement, false).defaultPrevented).toBe(false);
+    expect(rig.input.look.yaw).toBeCloseTo(turned * 2, 6);
+  });
+
+  it('never turns a finger lifted from the game into a click', () => {
+    const rig = new Rig();
+    const lift = (target: unknown) => {
+      const init = { target, cancelable: true, changedTouches: [{ identifier: 1, clientX: 0, clientY: 0 }] };
+      rig.target.dispatch('touchstart', init);
+      return rig.target.dispatch('touchend', init).defaultPrevented;
+    };
+    // A screen that opens under a resting finger must not be pressed by it; menu buttons still work.
+    expect(lift(rig.lockElement)).toBe(true);
+    expect(lift({})).toBe(false);
+  });
+
   it('passes sprint and crouch preferences of the device that pressed', () => {
     const rig = new Rig();
     rig.settings.autoSprint = true;

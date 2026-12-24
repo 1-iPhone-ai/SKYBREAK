@@ -13,7 +13,6 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  Quaternion,
   ShaderMaterial,
   Sprite,
   SpriteMaterial,

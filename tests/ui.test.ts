@@ -15,9 +15,11 @@ import { show } from '../src/ui/dom';
 import { glyphFor, type UiEnv } from '../src/ui/env';
 import { FocusNav } from '../src/ui/focus';
 import type { Frame } from '../src/ui/hud/frame';
+import { Hotbar } from '../src/ui/hud/hotbar';
 import { Prompts } from '../src/ui/hud/prompts';
 import { StormPanel } from '../src/ui/hud/storm';
 import { InventoryOverlay } from '../src/ui/inventory';
+import { ResultsScreen } from '../src/ui/screens/results';
 import {
   actionContext,
   buildHints,
@@ -485,6 +487,58 @@ describe('controls tab', () => {
     bind('Rebind Crouch / slide', 'KeyZ');
     expect(settings.keyBindings['combat.crouch']).toEqual(['KeyZ']);
     screen.hide();
+  });
+});
+
+describe('results screen', () => {
+  beforeEach(stubDocument);
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('re-letters the restart button when the device changes, without replacing it', () => {
+    const target = new FakeTarget();
+    const input = createInputSystem(target, defaultSettings(), {
+      getGamepads: () => [],
+      document: new FakeDocument(),
+      storage: { getItem: () => null, setItem: () => {} },
+    });
+    const screen = new ResultsScreen({ input, nav: new FocusNav(), callbacks: {} } as unknown as UiEnv);
+    screen.render({ mode: 'solo', victory: false, draw: false, placement: 5, total: 16, eliminations: 1, damage: 120, survival: 200, eliminatedBy: 'Vale', winnerName: null, canSpectate: false }, null);
+    const primary = screen.defaultFocus() as unknown as FakeElement;
+    const legend = () => primary.children.find((c) => c.classList.contains('sb-glyph'))!;
+    expect(legend().textContent).toBe(glyphFor(input, 'restart'));
+    expect(legend().hasAttribute('hidden')).toBe(false);
+
+    // A tap must land on the same button, so only its legend changes.
+    target.dispatch('touchstart', { changedTouches: [] });
+    screen.show();
+    expect(screen.defaultFocus()).toBe(primary);
+    expect(legend().hasAttribute('hidden')).toBe(true);
+  });
+});
+
+describe('hotbar', () => {
+  beforeEach(stubDocument);
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('offers the pick and item buttons only while they swing and use', () => {
+    const hotbar = new Hotbar();
+    const input = inputOn('gamepad');
+    const frame = (mode: 'combat' | 'build') =>
+      ({
+        viewer: { id: 0, mode, melee: { swing: Infinity }, inventory: { slots: [{ kind: 'consumable', id: 'mend', count: 2 }], active: 0 } },
+        ctx: { input },
+        self: true,
+        time: 0,
+      }) as unknown as Frame;
+    const find = (el: FakeElement, cls: string): FakeElement | undefined => (el.classList.contains(cls) ? el : el.children.map((c) => find(c, cls)).find(Boolean));
+    const root = hotbar.el as unknown as FakeElement;
+    const keys = () => ['sb-pick', 'sb-item-info'].map((cls) => find(find(root, cls)!, 'sb-glyph')!);
+
+    hotbar.update(frame('combat'), null, null);
+    expect(keys().map((k) => k.hasAttribute('hidden'))).toEqual([false, false]);
+    // Triangle rotates and R2 places in Build.
+    hotbar.update(frame('build'), null, null);
+    expect(keys().map((k) => k.hasAttribute('hidden'))).toEqual([true, true]);
   });
 });
 

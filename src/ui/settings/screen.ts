@@ -1,5 +1,5 @@
 import { defaultSettings, type Settings } from '../../app/settings';
-import type { BindingContext, BindingRow, InputSystem, UiAction } from '../../input/types';
+import type { BindingContext, BindingRow, UiAction } from '../../input/types';
 import { h, setText, show } from '../dom';
 import { glyphFor, type ScreenView, type UiEnv } from '../env';
 import { button, choice, glyph, segmented, slider, toggle, type Control } from '../widgets';
@@ -9,9 +9,6 @@ import { formatNumber, resetTab, SETTINGS_TABS, type SettingRow, type TabId } fr
 import { StickPreview } from './sticks';
 
 const CAPTURE_TIMEOUT_MS = 8000;
-
-/** `capture` as the input layer implements it: `append` keeps the current controls (not yet in InputSystem). */
-type Capture = (...args: [...Parameters<InputSystem['capture']>, options?: { append?: boolean }]) => void;
 
 export class SettingsScreen implements ScreenView {
   readonly el: HTMLElement;
@@ -121,6 +118,9 @@ export class SettingsScreen implements ScreenView {
         changed: () => this.env.commitSettings(),
       });
       extra.push(this.controls.el);
+      // First on a touch screen, where the key diagrams matter least.
+      if (this.env.input.device() === 'touch') groups.unshift(this.touchGroup());
+      else groups.push(this.touchGroup());
     }
     if (tab === 'aim') {
       this.sticks = new StickPreview(this.env);
@@ -135,6 +135,12 @@ export class SettingsScreen implements ScreenView {
       this.sticks?.start();
     }
     if (changed) this.body.scrollTop = 0;
+  }
+
+  private touchGroup(): HTMLElement {
+    const label = h('span', 'sb-row-label', 'Touch layout', h('small', { class: 'sb-row-help', text: 'Move and resize the on-screen controls.' }));
+    const edit = button('Edit layout', () => this.env.go('touchLayout'), { class: 'sb-btn sb-btn-small' });
+    return h('fieldset', 'sb-group', h('legend', { class: 'sb-label', text: 'Touch' }), h('div', 'sb-row', label, edit));
   }
 
   private row(r: SettingRow): HTMLElement {
@@ -211,7 +217,10 @@ export class SettingsScreen implements ScreenView {
   private resetCurrentTab(): void {
     const def = SETTINGS_TABS.find((t) => t.id === this.tab)!;
     resetTab(this.env.settings(), defaultSettings(), def);
-    if (this.tab === 'controls') this.env.input.resetBindings();
+    if (this.tab === 'controls') {
+      this.env.input.resetBindings();
+      this.env.settings().touchLayout = {};
+    }
     this.env.commitSettings();
     this.refresh();
     setText(this.message, `${def.label} settings restored to defaults.`);
@@ -228,8 +237,7 @@ export class SettingsScreen implements ScreenView {
       this.env.input.cancelCapture();
       this.finishCapture(token, { ok: false }, append);
     }, CAPTURE_TIMEOUT_MS);
-    const capture: Capture = this.env.input.capture.bind(this.env.input);
-    capture(device, context, row.action, (result) => this.finishCapture(token, result, append), { append });
+    this.env.input.capture(device, context, row.action, (result) => this.finishCapture(token, result, append), { append });
   }
 
   private finishCapture(token: number, result: { ok: boolean; conflict?: string }, append: boolean): void {

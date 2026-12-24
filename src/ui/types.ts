@@ -9,7 +9,7 @@ import type { GameEvent } from '../sim/events';
 import type { Sim } from '../sim/sim';
 import type { InventoryOp, Ruleset } from '../sim/types';
 
-export type Screen = 'loading' | 'home' | 'practice' | 'settings' | 'hud' | 'pause' | 'results' | 'error';
+export type Screen = 'loading' | 'home' | 'practice' | 'settings' | 'touchLayout' | 'hud' | 'pause' | 'results' | 'error';
 
 export interface UiCallbacks {
   startSolo(ruleset: Ruleset): void;

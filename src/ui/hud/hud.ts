@@ -58,13 +58,20 @@ export class Hud {
   private readonly bot = new BotPanel();
   private readonly combat: HTMLElement;
   private readonly bottom: HTMLElement;
+  private readonly bottomLeft: HTMLElement;
+  private readonly bottomRight: HTMLElement;
+  /** On touch the thumbs cover the bottom corners, so health and ammo sit above the hotbar. */
+  private readonly status = h('div', 'sb-status');
   private promptStacked = false;
+  private touch = false;
 
   constructor(env: UiEnv, layers: MapLayers) {
     this.minimap = new Minimap(layers);
     this.spectate = new SpectateBar(env);
     this.combat = h('div', 'sb-hud-combat', this.reticle.el, this.build.failure, this.build.target, this.prompts.interact, this.prompts.brace);
     this.bottom = h('div', 'sb-bc', this.prompts.toasts, this.prompts.hint, this.spectate.el, this.build.el, this.hotbar.el);
+    this.bottomLeft = h('div', 'sb-bl', this.vitals.el);
+    this.bottomRight = h('div', 'sb-br', this.ammo.el);
     this.el = h(
       'div',
       { class: 'sb-hud', attrs: { 'aria-label': 'Match display' } },
@@ -76,9 +83,9 @@ export class Hud {
       h('div', 'sb-tl', this.minimap.el, this.storm.el, this.bot.el),
       h('div', 'sb-tc', this.compass.el, this.prompts.tower, this.storm.warning, this.prompts.banner),
       h('div', 'sb-tr', this.match.el, this.objectives.el, this.drill.el, this.perf.el),
-      h('div', 'sb-bl', this.vitals.el),
+      this.bottomLeft,
       this.bottom,
-      h('div', 'sb-br', this.ammo.el),
+      this.bottomRight,
     );
   }
 
@@ -180,11 +187,26 @@ export class Hud {
     }
   }
 
-  /** The tall build panel reaches up to the crosshair, so the pickup prompt joins its stack. */
-  private stackPrompt(building: boolean): void {
-    if (building === this.promptStacked) return;
-    this.promptStacked = building;
-    if (building) this.bottom.insertBefore(this.prompts.interact, this.build.el);
+  /** Touch moves health and ammo up beside each other and restyles the HUD. */
+  private arrange(touch: boolean): void {
+    if (touch === this.touch) return;
+    this.touch = touch;
+    setClass(this.el, 'is-touch', touch);
+    if (touch) {
+      this.status.append(this.vitals.el, this.ammo.el);
+      this.bottom.insertBefore(this.status, this.hotbar.el);
+    } else {
+      this.status.remove();
+      this.bottomLeft.append(this.vitals.el);
+      this.bottomRight.append(this.ammo.el);
+    }
+  }
+
+  /** A tall bottom stack reaches up to the crosshair, so the pickup prompt joins it. */
+  private stackPrompt(stacked: boolean): void {
+    if (stacked === this.promptStacked) return;
+    this.promptStacked = stacked;
+    if (stacked) this.bottom.insertBefore(this.prompts.interact, this.build.el);
     else this.combat.insertBefore(this.prompts.interact, this.prompts.brace);
   }
 
@@ -194,7 +216,11 @@ export class Hud {
     setClass(this.el, 'is-overlay', f.overlay !== null);
     setClass(this.el, 'is-dead', !a.alive);
     show(this.combat, f.overlay === null);
-    this.stackPrompt(a.mode === 'build' || a.mode === 'edit');
+    const touch = f.ctx.input.device() === 'touch';
+    const building = a.mode === 'build' || a.mode === 'edit';
+    setClass(this.el, 'is-building', building);
+    this.arrange(touch);
+    this.stackPrompt(touch || building);
     this.vitals.update(f);
     this.prompts.update(f);
     const p = this.prompts.prompt;

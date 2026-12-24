@@ -3400,6 +3400,7 @@
 
 .sb-hud.is-dead .sb-bl,
 .sb-hud.is-dead .sb-br,
+.sb-hud.is-dead .sb-status,
 .sb-hud.is-dead .sb-hotbar {
   opacity: 0.35;
 }
@@ -3465,6 +3466,295 @@
   .sb-bind-list {
     grid-template-columns: 1fr;
   }
+}
+
+/* ------------------------------------------------------------------ touch */
+
+/* index.html draws under notches, so menus and overlays keep clear of them. */
+.sb-screen,
+.sb-overlay {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+/* The side panel's shading still reaches the edges. */
+.sb-home,
+.sb-practice {
+  padding-bottom: 0;
+  padding-left: 0;
+}
+
+.sb-home-panel {
+  width: min(29em + env(safe-area-inset-left, 0px), 100%);
+  padding-bottom: calc(4em + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(2em + env(safe-area-inset-left, 0px));
+}
+
+.sb-footer {
+  right: calc(1.2em + env(safe-area-inset-right, 0px));
+  bottom: calc(0.9em + env(safe-area-inset-bottom, 0px));
+  left: calc(2em + env(safe-area-inset-left, 0px));
+}
+
+/* A phone held sideways: home and practice fit without scrolling under the footer. */
+@media (max-height: 430px) {
+  .sb-home-panel {
+    gap: 0.45em;
+    padding-top: 0.7em;
+    padding-bottom: calc(2.4em + env(safe-area-inset-bottom, 0px));
+  }
+
+  .sb-brand-mark .sb-emblem {
+    width: 2.6em;
+    height: 2.6em;
+  }
+
+  .sb-brand .sb-title {
+    font-size: 1.9em;
+  }
+
+  .sb-tagline,
+  .sb-briefing,
+  .sb-action-blurb,
+  .sb-practice .sb-screen-head .sb-sub {
+    display: none;
+  }
+
+  .sb-practice-controls {
+    max-height: calc(100% - 2em);
+  }
+}
+
+/* A drag on the game turns the camera: the browser must not pan, zoom or call out. */
+#game {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.sb-touch,
+.sb-touch-stage {
+  position: absolute;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  pointer-events: none;
+}
+
+.sb-touch-control {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15em;
+  width: var(--d);
+  height: var(--d);
+  border: 1.5px solid rgba(236, 227, 207, 0.55);
+  border-radius: 50%;
+  background: rgba(4, 25, 31, 0.45);
+  color: var(--sb-limestone);
+  font-family: var(--sb-display);
+  font-size: calc(var(--d) * 0.21);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px rgba(0, 12, 16, 0.9);
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sb-touch-icon .sb-icon {
+  width: calc(var(--d) * 0.42);
+  height: calc(var(--d) * 0.42);
+}
+
+.sb-touch-icon .sb-icon.sb-icon-weapon {
+  width: calc(var(--d) * 0.68);
+  height: calc(var(--d) * 0.28);
+}
+
+.sb-touch-knob {
+  position: absolute;
+  top: 28%;
+  left: 28%;
+  width: 44%;
+  height: 44%;
+  border-radius: 50%;
+  background: rgba(236, 227, 207, 0.55);
+}
+
+.sb-touch-stick {
+  background: rgba(4, 25, 31, 0.25);
+}
+
+/* "Weapons" is wider than the circle at the usual size. */
+.sb-touch-buildToggle {
+  font-size: calc(var(--d) * 0.18);
+}
+
+/* The right thumb's main button. */
+.sb-touch-fire,
+.sb-touch-place,
+.sb-touch-editSelect {
+  border-color: var(--sb-amber);
+}
+
+/* Their touches fall through to the canvas so the same finger aims. */
+.sb-touch .sb-touch-fire,
+.sb-touch .sb-touch-place,
+.sb-touch .sb-touch-editSelect {
+  pointer-events: none;
+}
+
+.sb-touch-control.is-on {
+  border-color: var(--sb-amber);
+  background: rgba(201, 118, 62, 0.75);
+}
+
+.sb-touch-control.is-down {
+  background: rgba(236, 227, 207, 0.4);
+  scale: 0.93;
+}
+
+.sb-touch-control.is-poor {
+  opacity: 0.5;
+}
+
+.sb-touch-sideways {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  padding: 0.45em 0.9em;
+  border-radius: 0.4em;
+  background: var(--sb-panel);
+  font-size: var(--sb-m);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* HUD on touch: clear of safe areas and thumbs, without key legends. */
+.sb-hud.is-touch .sb-tl {
+  top: calc(1em + env(safe-area-inset-top, 0px));
+  left: calc(1em + env(safe-area-inset-left, 0px));
+}
+
+.sb-hud.is-touch .sb-tc {
+  top: calc(0.6em + env(safe-area-inset-top, 0px));
+}
+
+.sb-hud.is-touch .sb-tr {
+  top: calc(1em + env(safe-area-inset-top, 0px));
+  right: calc(1em + env(safe-area-inset-right, 0px));
+}
+
+.sb-hud.is-touch .sb-bc {
+  bottom: calc(0.8em + env(safe-area-inset-bottom, 0px));
+}
+
+.sb-hud.is-touch .sb-minimap-frame {
+  width: 9em;
+  height: 9em;
+}
+
+.sb-hud.is-touch .sb-storm {
+  width: 9em;
+}
+
+.sb-hud.is-touch .sb-slot {
+  pointer-events: auto;
+}
+
+.sb-hud.is-touch .sb-glyph:empty,
+.sb-hud.is-touch .sb-pick .sb-glyph,
+.sb-hud.is-touch .sb-pieces,
+.sb-hud.is-touch .sb-build-actions,
+.sb-hud.is-touch .sb-build-hint,
+.sb-hud.is-touch .sb-edit-grid,
+.sb-hud.is-touch .sb-drill-recent,
+.sb-hud.is-touch .sb-feed-item:nth-last-child(n + 3) {
+  display: none;
+}
+
+.sb-status {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.2em;
+}
+
+.sb-status .sb-bar {
+  grid-template-columns: 1.3em 9em 2.3em;
+}
+
+.sb-status .sb-ammo {
+  align-items: flex-start;
+}
+
+.sb-status .sb-ammo-name,
+.sb-status .sb-counters,
+/* Guns are stowed while building, and the build buttons need the room. */
+.is-building .sb-status .sb-ammo {
+  display: none;
+}
+
+/* Layout editor */
+.sb-touch-editor {
+  display: block;
+  overflow: hidden;
+}
+
+.sb-touch-tools {
+  position: absolute;
+  top: calc(0.5em + env(safe-area-inset-top, 0px));
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.5em 0.8em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.sb-touch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.sb-touch-status {
+  min-width: 14em;
+  text-align: center;
+}
+
+.sb-touch-ghost {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed rgba(236, 227, 207, 0.45);
+  border-radius: 0.5em;
+  color: var(--sb-dim);
+  font-size: var(--sb-u);
+  pointer-events: none;
+}
+
+.sb-touch-ghost.is-map {
+  top: calc(1em + env(safe-area-inset-top, 0px));
+  left: calc(1em + env(safe-area-inset-left, 0px));
+  width: 9em;
+  height: 9em;
+}
+
+.sb-touch-ghost.is-items {
+  bottom: calc(0.8em + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  width: 28em;
+  height: 11em;
+  transform: translateX(-50%);
+}
+
+.sb-touch-control.is-selected {
+  outline: 3px solid var(--sb-focus);
+  outline-offset: 2px;
 }
 
 /* ------------------------------------------------------------------ motion */

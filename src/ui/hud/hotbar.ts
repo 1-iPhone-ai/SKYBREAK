@@ -43,6 +43,8 @@ export class Hotbar {
       const tag = h('span', 'sb-slot-tag');
       return { el: h('div', 'sb-slot', key, ic, count, tag), key, icon: ic, count, tag };
     });
+    // Tapping a slot selects it on touch screens.
+    this.slots.forEach((slot, i) => slot.el.setAttribute('data-slot', `slot${i + 1}`));
     this.pick = h('div', { class: 'sb-pick', attrs: { 'aria-label': 'Rigger Pick' } }, icon(pickIcon()), this.pickKey);
     this.info.append(this.infoText, this.infoKey, this.infoVerb);
     this.el = h('div', 'sb-hotbar', this.info, h('div', 'sb-slots', this.pick, ...this.slots.map((s) => s.el)));
@@ -74,7 +76,11 @@ export class Hotbar {
         setText(slot.tag, item.id === 'mend' ? 'Heal' : 'Armor');
       }
     });
-    setText(this.pickKey, glyphFor(input, 'melee', 'combat'));
+    // Outside combat these buttons build or edit, so they are not offered.
+    const armed = f.viewer.mode === 'combat';
+    const pickKey = armed ? glyphFor(input, 'melee', 'combat') : '';
+    setText(this.pickKey, pickKey);
+    show(this.pickKey, pickKey !== '');
     setClass(this.pick, 'is-swinging', f.viewer.melee.swing < 0.35);
 
     const active = inv.slots[inv.active] ?? null;
@@ -88,8 +94,8 @@ export class Hotbar {
       setText(this.infoText, `${c.name} ×${active.count} · ${CONSUMABLE_ROLE[active.id].replace(/\.$/, '')} · ${c.useTime.toFixed(1)} s`);
       setText(this.infoKey, glyphFor(input, 'fire', 'combat'));
       setText(this.infoVerb, 'Use');
-      show(this.infoKey, f.self);
-      show(this.infoVerb, f.self);
+      show(this.infoKey, f.self && armed);
+      show(this.infoVerb, f.self && armed);
       show(this.info, true);
     } else if (active?.kind === 'weapon' && f.time - this.activeSince < 2.2) {
       setText(this.infoText, `${WEAPONS[active.id].name} · ${RARITY[active.rarity].name}`);

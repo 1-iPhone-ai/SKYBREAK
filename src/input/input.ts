@@ -1049,7 +1049,8 @@ class Input implements SkybreakInput {
     if (!look) return;
     for (const t of Array.from(e.changedTouches ?? [])) {
       if (t.identifier !== look.id) continue;
-      e.preventDefault();
+      // A browser already scrolling or zooming ignores this and logs a warning if asked.
+      if (e.cancelable) e.preventDefault();
       this.drag(t.clientX - look.x, t.clientY - look.y, TOUCH_RADIANS);
       look.x = t.clientX;
       look.y = t.clientY;
@@ -1058,6 +1059,8 @@ class Input implements SkybreakInput {
 
   private onTouchEnd(e: TouchEvent): void {
     this.touchAt = this.now();
+    // A finger on the game never clicks: a menu may have appeared under it since it landed.
+    if (this.lockElement && e.target === this.lockElement && e.cancelable) e.preventDefault();
     if (Array.from(e.changedTouches ?? []).some((t) => t.identifier === this.lookTouch?.id)) this.lookTouch = null;
   }
 

@@ -4,20 +4,21 @@ import { glyphFor, type ScreenView, type UiEnv } from '../env';
 import { button, glyph } from '../widgets';
 import { menuHints, modeCards } from './home';
 
-const CONTROLS: { label: string; actions: InputAction[]; build?: boolean; stick?: 'left' | 'right' }[] = [
-  { label: 'Move', actions: ['moveForward', 'moveLeft', 'moveBack', 'moveRight'], stick: 'left' },
-  { label: 'Jump / deploy', actions: ['jump'] },
-  { label: 'Crouch / slide', actions: ['crouch'] },
-  { label: 'Sprint', actions: ['sprint'] },
-  { label: 'Aim', actions: ['aim'] },
-  { label: 'Fire / use item', actions: ['fire'] },
-  { label: 'Interact', actions: ['interact'] },
-  { label: 'Reload', actions: ['reload'] },
-  { label: 'Rigger Pick', actions: ['melee'] },
-  { label: 'Map', actions: ['map'] },
-  { label: 'Inventory', actions: ['inventory'] },
-  { label: 'Build mode', actions: ['buildToggle'], build: true },
-  { label: 'Edit piece', actions: ['edit'], build: true },
+/** `touch` names the on-screen control. */
+const CONTROLS: { label: string; actions: InputAction[]; touch: string; build?: boolean; stick?: 'left' | 'right' }[] = [
+  { label: 'Move', actions: ['moveForward', 'moveLeft', 'moveBack', 'moveRight'], touch: 'Left stick', stick: 'left' },
+  { label: 'Jump / deploy', actions: ['jump'], touch: 'Jump' },
+  { label: 'Crouch / slide', actions: ['crouch'], touch: 'Crouch' },
+  { label: 'Sprint', actions: ['sprint'], touch: 'Sprint' },
+  { label: 'Aim', actions: ['aim'], touch: 'Aim' },
+  { label: 'Fire / use item', actions: ['fire'], touch: 'Fire' },
+  { label: 'Interact', actions: ['interact'], touch: 'Use' },
+  { label: 'Reload', actions: ['reload'], touch: 'Reload' },
+  { label: 'Rigger Pick', actions: ['melee'], touch: 'Pick' },
+  { label: 'Map', actions: ['map'], touch: 'Map' },
+  { label: 'Inventory', actions: ['inventory'], touch: 'Bag' },
+  { label: 'Build mode', actions: ['buildToggle'], touch: 'Build', build: true },
+  { label: 'Edit piece', actions: ['edit'], touch: 'Edit', build: true },
 ];
 
 export class PracticeScreen implements ScreenView {
@@ -67,7 +68,8 @@ export class PracticeScreen implements ScreenView {
     const build = this.env.ruleset() === 'build';
     const rows = CONTROLS.filter((c) => !c.build || build).map((c) => {
       let glyphs: string[];
-      if (c.stick && device === 'gamepad') glyphs = ['Left stick'];
+      if (device === 'touch') glyphs = [c.touch];
+      else if (c.stick && device === 'gamepad') glyphs = ['Left stick'];
       else glyphs = c.actions.map((a) => glyphFor(input, a)).filter(Boolean);
       return { label: c.label, glyphs };
     });

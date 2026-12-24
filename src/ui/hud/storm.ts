@@ -69,10 +69,10 @@ export class StormPanel {
     if (st.stage === 'closed') text = 'No safe ground left';
     else if (outside && current) {
       target = current;
-      text = `Safe zone ${Math.round(current.distance)} m`;
+      text = `Safe zone ${Math.round(current.distance)}\u00a0m`;
     } else if (next && !next.inside) {
       target = next;
-      text = `Next zone ${Math.round(next.distance)} m`;
+      text = `Next zone ${Math.round(next.distance)}\u00a0m`;
     } else text = next ? 'Inside the next zone' : 'Inside the safe zone';
     setText(this.where, text);
     show(this.arrow, !!target);

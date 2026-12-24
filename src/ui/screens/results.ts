@@ -1,6 +1,6 @@
 import type { UiAction } from '../../input/types';
 import type { DrillStats } from '../../modes/types';
-import { h, setClass } from '../dom';
+import { h, setClass, setText, show } from '../dom';
 import { glyphFor, type ScreenView, type UiEnv } from '../env';
 import { focusables } from '../focus';
 import { formatTime, resultsHeadline } from '../logic';
@@ -14,6 +14,8 @@ export class ResultsScreen implements ScreenView {
   private readonly hints;
   private report: ResultsReport | null = null;
   private primary: HTMLButtonElement | null = null;
+  /** The restart legend on the first button, which follows the device. */
+  private readonly hotkey = glyph('');
   private drillSeen = '';
 
   constructor(private readonly env: UiEnv) {
@@ -52,26 +54,26 @@ export class ResultsScreen implements ScreenView {
           stat('Survived', formatTime(report.survival)),
         ];
 
-    const make = (key: string, label: string, action: string | null, fn: () => void, cls = 'sb-btn') => {
-      const hotkey = action && this.env.input.device() !== 'touch' ? glyphFor(this.env.input, action as 'restart') : '';
-      const b = button(hotkey ? [label, glyph(hotkey)] : label, fn, { class: cls });
+    const make = (key: string, label: string, fn: () => void, cls = 'sb-btn') => {
+      const b = button(label, fn, { class: cls });
       b.dataset.key = key;
       return b;
     };
     const actions: HTMLButtonElement[] = isDrill
       ? [
-          make('rematch', 'Rematch', 'restart', () => this.env.callbacks.rematch(), 'sb-btn sb-btn-primary'),
-          make('seed', 'New seed', null, () => this.env.callbacks.restart()),
+          make('rematch', 'Rematch', () => this.env.callbacks.rematch(), 'sb-btn sb-btn-primary'),
+          make('seed', 'New seed', () => this.env.callbacks.restart()),
         ]
       : [
-          make('restart', 'Play again', 'restart', () => this.env.callbacks.restart(), 'sb-btn sb-btn-primary'),
-          make('rematch', 'Rematch same seed', null, () => this.env.callbacks.rematch()),
+          make('restart', 'Play again', () => this.env.callbacks.restart(), 'sb-btn sb-btn-primary'),
+          make('rematch', 'Rematch same seed', () => this.env.callbacks.rematch()),
         ];
-    if (report.canSpectate) actions.push(make('spectate', 'Spectate', null, () => this.env.callbacks.spectate(1)));
-    const menu = make('menu', 'Main menu', null, () => this.env.callbacks.quitToHome(), 'sb-btn sb-btn-quiet');
+    if (report.canSpectate) actions.push(make('spectate', 'Spectate', () => this.env.callbacks.spectate(1)));
+    const menu = make('menu', 'Main menu', () => this.env.callbacks.quitToHome(), 'sb-btn sb-btn-quiet');
     menu.dataset.sound = 'back';
     actions.push(menu);
     this.primary = actions[0]!;
+    this.primary.append(this.hotkey);
 
     this.panel.replaceChildren(
       h('h1', { class: 'sb-headline', text: headline.title }),
@@ -81,7 +83,7 @@ export class ResultsScreen implements ScreenView {
       h('div', 'sb-result-actions', ...actions),
       this.hints.el,
     );
-    this.hints.refresh();
+    this.show();
     if (focused) {
       const same = focusables(this.el).find((e) => e.dataset.key === focused);
       if (same) this.env.nav.set(same, false);
@@ -113,6 +115,9 @@ export class ResultsScreen implements ScreenView {
   }
 
   show(): void {
+    const key = this.env.input.device() === 'touch' ? '' : glyphFor(this.env.input, 'restart');
+    setText(this.hotkey, key);
+    show(this.hotkey, key !== '');
     this.hints.refresh();
   }
 

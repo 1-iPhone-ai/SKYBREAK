@@ -26,6 +26,8 @@ import { PauseScreen } from './screens/pause';
 import { PracticeScreen } from './screens/practice';
 import { ResultsScreen } from './screens/results';
 import { SettingsScreen } from './settings/screen';
+import { TouchControls } from './touch/controls';
+import { TouchLayoutScreen } from './touch/editor';
 import type { HudContext, ResultsReport, Screen, Ui, UiCallbacks } from './types';
 
 type Overlay = 'map' | 'inventory';
@@ -33,6 +35,9 @@ type Overlay = 'map' | 'inventory';
 const RULESET_KEY = `${STORAGE_PREFIX}.ruleset`;
 /** Keys whose browser defaults (scrolling, focus moves) would fight menu navigation. */
 const MENU_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+
+/** Screens that back out to the one they were opened from. */
+const isSubScreen = (s: Screen): boolean => s === 'settings' || s === 'touchLayout' || s === 'practice';
 
 function loadRuleset(): Ruleset {
   try {
@@ -55,6 +60,7 @@ class UiRoot implements Ui, UiEnv {
   private readonly error = new ErrorScreen();
   private readonly views: Partial<Record<Screen, ScreenView>>;
   private readonly hud: Hud;
+  private readonly touch: TouchControls;
   private readonly fullMap: FullMap;
   private readonly inventory: InventoryOverlay;
   private current: Screen = 'loading';
@@ -86,18 +92,20 @@ class UiRoot implements Ui, UiEnv {
       home: this.home,
       practice: this.practice,
       settings: this.settingsScreen,
+      touchLayout: new TouchLayoutScreen(this, () => this.unit),
       pause: this.pause,
       results: this.results,
       error: this.error,
     };
     this.hud = new Hud(this, this.layers);
+    this.touch = new TouchControls(input);
     this.fullMap = new FullMap(this, this.layers, () => this.closeOverlayByUser());
     this.inventory = new InventoryOverlay(this, () => this.closeOverlayByUser());
 
     for (const view of Object.values(this.views)) show(view.el, false);
     show(this.hud.el, false);
     show(this.inventory.el, false);
-    this.container.append(this.hud.el, this.fullMap.el, this.inventory.el, ...Object.values(this.views).map((v) => v.el));
+    this.container.append(this.hud.el, this.touch.el, this.fullMap.el, this.inventory.el, ...Object.values(this.views).map((v) => v.el));
     // The canvas below must receive clicks (pointer lock); controls opt back in.
     root.style.pointerEvents = 'none';
     root.append(this.container);
@@ -108,6 +116,10 @@ class UiRoot implements Ui, UiEnv {
     this.container.addEventListener('click', this.onClick, true);
     this.container.addEventListener('pointermove', this.onPointer);
     this.container.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Menus write their key legends when shown: redraw them if the device changes there.
+    input.events.onDeviceChange = () => {
+      if (this.current === 'home' || this.current === 'practice' || this.current === 'pause' || this.current === 'results') this.views[this.current]!.show();
+    };
     this.layout();
     this.show('loading');
   }
@@ -139,6 +151,7 @@ class UiRoot implements Ui, UiEnv {
 
   back(): void {
     if (this.current === 'settings') this.show(this.settingsReturn);
+    else if (this.current === 'touchLayout') this.show('settings');
     else if (this.current === 'practice') this.show('home');
   }
 
@@ -156,7 +169,10 @@ class UiRoot implements Ui, UiEnv {
       if (focused) this.lastFocus.set(previous, focused);
     }
     this.current = screen;
-    if (screen !== 'hud') this.applyOverlay(null);
+    if (screen !== 'hud') {
+      this.applyOverlay(null);
+      this.touch.hide();
+    }
     for (const [name, view] of Object.entries(this.views)) show(view.el, name === screen);
     show(this.hud.el, screen === 'hud' || screen === 'pause');
     this.container.dataset.screen = screen;
@@ -167,7 +183,7 @@ class UiRoot implements Ui, UiEnv {
     }
     view.show();
     // Returning from a sub-screen keeps the button that opened it focused.
-    const remembered = previous === 'settings' || previous === 'practice' ? this.lastFocus.get(screen) : undefined;
+    const remembered = isSubScreen(previous) ? this.lastFocus.get(screen) : undefined;
     this.nav.ensure(view.el, remembered ?? view.defaultFocus());
   }
 
@@ -187,6 +203,7 @@ class UiRoot implements Ui, UiEnv {
   private applyOverlay(o: Overlay | null): void {
     if (o === this.overlayKind) return;
     this.overlayKind = o;
+    if (o) this.touch.hide();
     show(this.fullMap.el, o === 'map');
     show(this.inventory.el, o === 'inventory');
     this.container.dataset.overlay = o ?? '';
@@ -212,6 +229,7 @@ class UiRoot implements Ui, UiEnv {
     if (ctx.sim !== this.sim) {
       this.sim = ctx.sim;
       this.hud.reset();
+      this.touch.hide();
     }
     const local = ctx.sim.actors[ctx.localId]!;
     const viewer = ctx.sim.actors[ctx.viewedId] ?? local;
@@ -246,6 +264,7 @@ class UiRoot implements Ui, UiEnv {
     const f = this.frame(ctx, dt);
     this.lastFrame = f;
     this.hud.update(f);
+    this.touch.update(f);
     if (this.overlayKind === 'map') this.fullMap.update(f);
     else if (this.overlayKind === 'inventory') {
       this.inventory.update(f);
@@ -269,7 +288,7 @@ class UiRoot implements Ui, UiEnv {
         return this.nav.activate(view.el);
       case 'back':
       case 'pause':
-        if (this.current === 'settings' || this.current === 'practice') {
+        if (isSubScreen(this.current)) {
           this.callbacks.sound('back');
           this.back();
           return true;
@@ -370,6 +389,9 @@ class UiRoot implements Ui, UiEnv {
     window.removeEventListener('keydown', this.onKey, true);
     window.removeEventListener('keyup', this.onKey, true);
     this.settingsScreen.hide();
+    this.views.touchLayout?.hide?.();
+    this.touch.dispose();
+    this.input.events.onDeviceChange = undefined;
     this.container.remove();
   }
 

@@ -26,16 +26,18 @@ export class Objectives {
     const input = f.ctx.input;
     const touch = input.device() === 'touch';
     const glyphs = (actions: InputAction[]) => (touch ? [] : actions.map((a) => glyphFor(input, a)).filter(Boolean));
-    const key = mode.objectives.map((o, i) => `${o.id}:${o.done}:${i === mode.current}:${glyphs(o.actions).join(',')}`).join('|');
+    const key = `${touch}|${mode.objectives.map((o, i) => `${o.id}:${o.done}:${i === mode.current}:${glyphs(o.actions).join(',')}`).join('|')}`;
     if (key === this.key) return;
     this.key = key;
     const done = mode.objectives.filter((o) => o.done).length;
     setText(this.progress, `${done}/${mode.objectives.length}`);
-    // Show the neighbourhood of the current objective so the panel stays short.
+    // Show the neighbourhood of the current objective so the panel stays short;
+    // on touch, only the current one, clear of the buttons below.
     const focus = mode.current >= 0 ? mode.current : mode.objectives.length - 1;
-    const start = Math.max(0, Math.min(focus - 1, mode.objectives.length - 5));
+    const length = touch ? 1 : 5;
+    const start = touch ? focus : Math.max(0, Math.min(focus - 1, mode.objectives.length - length));
     this.list.replaceChildren(
-      ...mode.objectives.slice(start, start + 5).map((o, offset) => {
+      ...mode.objectives.slice(start, start + length).map((o, offset) => {
         const i = start + offset;
         const li = h(
           'li',

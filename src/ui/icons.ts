@@ -85,6 +85,7 @@ export const checkIcon = () => i24('<path d="M9 16.6L4.4 12 2.6 13.8 9 20.2 21.8
 export const arrowIcon = () => i24('<path d="M12 2l8 10h-5v10H9V12H4z"/>', 'sb-icon-arrow');
 export const chevronLeft = () => i24('<path d="M15.5 4l2 2-6 6 6 6-2 2-8-8z"/>');
 export const chevronRight = () => i24('<path d="M8.5 4l-2 2 6 6-6 6 2 2 8-8z"/>');
+export const pauseIcon = () => i24('<path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/>');
 export const closeIcon = () => i24('<path d="M5.6 4L12 10.4 18.4 4 20 5.6 13.6 12l6.4 6.4-1.6 1.6-6.4-6.4L5.6 20 4 18.4l6.4-6.4L4 5.6z"/>');
 
 export function reasonIcon(sym: ReasonSymbol): string {
