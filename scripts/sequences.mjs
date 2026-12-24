@@ -119,6 +119,18 @@ async function burstUntil(d, targetOf, done, timeout = 40_000) {
   }
 }
 
+/**
+ * Walks to a point in short, re-aimed steps. The fallen mast is two metres
+ * wide, and on a loaded machine a held key steers far too late for that.
+ */
+async function walkTo(d, point, tolerance = 0.6) {
+  const from = (await d.state()).me.pos;
+  const n = Math.max(1, Math.ceil(dist(from, point) / 3));
+  for (let i = 1; i <= n; i++) {
+    await d.nudgeTo({ x: from.x + ((point.x - from.x) * i) / n, z: from.z + ((point.z - from.z) * i) / n }, i < n ? 1 : tolerance);
+  }
+}
+
 /** The first four objectives are the same in both rulesets. */
 function courseSteps(d, shot) {
   return [
@@ -126,12 +138,28 @@ function courseSteps(d, shot) {
       name: 'sprint into a slide and pass under the beam',
       objectives: ['slide', 'beam'],
       async run() {
-        await d.face(EAST);
-        await d.forward(true, true);
-        await until(d.page, (s) => s.me.pos.x > -62, { label: 'slide point', every: 40 });
-        await d.crouchOn();
-        await until(d.page, (s) => s.me.move !== 'slide' && s.me.pos.x > -54.6, { label: 'clear of the beam', every: 40, timeout: 15_000 });
-        await d.forward(false, true);
+        // A slow frame can start the slide too late, so allow three run-ups.
+        for (let i = 0; i < 3; i++) {
+          if (i) {
+            await d.crouchOff();
+            // Back to the start, round the outside of the beam's fences.
+            if ((await d.state()).me.pos.x > -56) await d.follow([{ x: -53, z: Z - 5 }, { x: -63, z: Z - 5 }]);
+            await d.follow([{ x: P.spawn.x, z: Z }]);
+          }
+          await d.face(EAST);
+          await d.forward(true, true);
+          try {
+            await until(d.page, (s) => s.me.pos.x > -62, { label: 'slide point', every: 40 });
+            await d.crouchOn();
+            await until(d.page, (s) => s.me.move !== 'slide' && s.me.pos.x > -54.6, { label: 'clear of the beam', every: 40, timeout: 15_000 });
+          } catch (err) {
+            if (i === 2) throw err;
+          } finally {
+            await d.forward(false, true);
+          }
+          const s = await d.state();
+          if (objective(s, 'slide') && objective(s, 'beam')) break;
+        }
         await shot('slide');
       },
     },
@@ -297,7 +325,8 @@ function buildSteps(d, shot, proof) {
 function zeroSteps(d, shot, brace) {
   const { post, path, route } = survey(brace);
   const cover = path[Math.floor(path.length / 2)];
-  const landing = path[path.length - 2];
+  // The wingsuit cannot shed the lift's height over the near end, so land well along the mast.
+  const landing = path[2];
   return [
     ...courseSteps(d, shot),
     {
@@ -349,8 +378,13 @@ function zeroSteps(d, shot, brace) {
       name: `use the second tower's lift`,
       objectives: ['lift'],
       async run() {
-        await d.follow(route.slice(0, -1), { tolerance: 1.2 });
-        await d.moveTo(lift, { tolerance: 0.7, until: (s) => s.me.pos.y > lift.y0 + 3 });
+        for (const p of route.slice(0, -1)) {
+          // Careful over the span, at a run on the far bank.
+          if (p.x <= 20) await walkTo(d, p);
+          else await d.follow([p], { tolerance: 1.2 });
+        }
+        // Short timed steps into the column: a held key could carry the rider out of the far side.
+        await d.nudgeTo(lift, 1);
         await until(d.page, (s) => s.me.pos.y > 45 || objective(s, 'lift'), { label: 'lift ride', timeout: 30_000 });
         await until(d.page, (s) => s.me.pos.y > 44, { label: 'top of the lift', timeout: 30_000 });
       },
@@ -368,8 +402,12 @@ function zeroSteps(d, shot, brace) {
           if (!['glide', 'air'].includes(s.me.move)) break;
           if (arg('trace', '')) console.log('glide', s.time.toFixed(2), s.me.pos.x.toFixed(1), s.me.pos.y.toFixed(1), s.me.pos.z.toFixed(1), 'yaw', s.look.yaw.toFixed(2), s.me.move);
           const yaw = Math.atan2(-(landing.x - s.me.pos.x), -(landing.z - s.me.pos.z));
-          await d.bank(Math.atan2(Math.sin(yaw - s.look.yaw), Math.cos(yaw - s.look.yaw)));
-          const want = dist(s.me.pos, landing) < 22 ? -1 : 1;
+          const error = Math.atan2(Math.sin(yaw - s.look.yaw), Math.cos(yaw - s.look.yaw));
+          const near = dist(s.me.pos, landing);
+          // Close in or past it, hold the heading: turning back only circles.
+          await d.bank(near < 7 || (near < 20 && Math.abs(error) > Math.PI / 2) ? 0 : error);
+          // Braking drops about a metre in two, gliding one in three.
+          const want = near / Math.max(1, s.me.pos.y - landing.y) > 2.4 ? 1 : -1;
           if (want !== steering) await d.steer((steering = want));
         }
         await d.bank(0);
@@ -382,7 +420,10 @@ function zeroSteps(d, shot, brace) {
       name: 'fight from natural cover',
       objectives: ['fight'],
       async run() {
-        await d.follow([{ x: 18, z: cover.z }], { tolerance: 1 });
+        // Back along the mast to its end, then down behind the cover there.
+        const from = (await d.state()).me.pos.x;
+        for (const p of path.slice(0, -1).filter((p) => p.x > from + 3 && p.x < 14)) await walkTo(d, p, 1);
+        await walkTo(d, { x: 18, z: cover.z }, 1);
         await burstUntil(d, (s) => chest(s, 4), (s) => objective(s, 'fight'));
         await shot('fight');
       },
@@ -507,7 +548,12 @@ const environment = 'headless Chromium with software WebGL; inputs are browser e
 writeFileSync(join(ARTIFACTS, 'sequences.json'), JSON.stringify({ environment, runs }, null, 2));
 const table = ['| Sequence | Device | Step | Result |', '| --- | --- | --- | --- |'];
 for (const r of runs) for (const s of r.steps) table.push(`| ${r.ruleset} | ${r.device} | ${s.name} | ${s.result}${s.error ? ` (${s.error.slice(0, 80)})` : ''} |`);
-writeFileSync(join(ARTIFACTS, 'sequences.md'), `# Practice sequences\n\n${environment}\n\n${table.join('\n')}\n`);
+// What no script can judge, kept apart from the automated results above.
+const handsOn = ['| Sequence | Device | How it feels and responds, played by hand |', '| --- | --- | --- |'];
+for (const ruleset of ['build', 'zero']) {
+  for (const device of ['physical keyboard and mouse', 'physical DualSense or other controller', 'phone or tablet']) handsOn.push(`| ${ruleset} | ${device} | UNTESTED |`);
+}
+writeFileSync(join(ARTIFACTS, 'sequences.md'), `# Practice sequences\n\n## Automated\n\n${environment}\n\n${table.join('\n')}\n\n## Hands-on\n\n${handsOn.join('\n')}\n`);
 const failed = runs.flatMap((r) => r.steps).filter((s) => s.result !== 'PASS').length;
 console.log(`\n${runs.map((r) => `${r.ruleset}/${r.device}: ${r.objectives ?? '?'} objectives, ${r.errors.length} console errors`).join('\n')}`);
 process.exit(failed ? 1 : 0);

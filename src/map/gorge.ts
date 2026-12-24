@@ -82,6 +82,11 @@ function landingPads(b: MapBuilder): void {
   rock(b, 14, -23, 1.0, 1.2, 1.4, 0.2);
   lowWall(b, 24, 4.5, 4, Math.PI / 2, 0.9);
   rock(b, 26.5, -3, 0.7, 0.7, 1.2, 0.2);
+  // A felled nacelle between the two places the mast can land: slide in behind it
+  // and wait for whoever follows you over.
+  const floor = b.lowGround(21, -10, 0.6, 1.4);
+  b.add(box(20.4, 21.6, floor - 0.4, b.ground(21, -10) + 1.5, -11.4, -8.6, MAT.turbine));
+  b.reserve(21, -10, 2);
   const hinge = TOWER_SITES.splitwater;
   for (const side of [-1, 1]) {
     b.reservePath(

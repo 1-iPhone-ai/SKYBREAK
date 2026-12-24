@@ -294,10 +294,8 @@ export class DualSense extends Driver {
     return pad.stick(this.page, 'left', 0, -y);
   }
 
-  /** Holds the right stick in proportion to the heading error (0 releases it). */
-  async bank(error) {
-    const x = Math.abs(error) < 0.05 ? 0 : -Math.sign(error) * Math.min(1, 0.25 + Math.abs(error) * 0.8);
-    await pad.stick(this.page, 'right', x, 0);
-    await sleep(60);
+  /** Corrects a heading error while flying. Pulsed: a held stick overshoots when polling lags. */
+  bank(error) {
+    return Math.abs(error) < 0.04 ? sleep(60) : this.turn(error, 0);
   }
 }
