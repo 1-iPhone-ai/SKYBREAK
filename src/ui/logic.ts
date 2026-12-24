@@ -436,13 +436,36 @@ export function buildHints(mode: 'build' | 'edit', input: Glyphs, settings: Pick
   return rows;
 }
 
+/** Actions Build mode has no use for: it has to be left first. */
+const LEAVE_BUILD_FOR: ReadonlySet<InputAction> = new Set<InputAction>(['melee', 'aim', 'fire', 'swapShoulder', 'slot2', 'nextSlot']);
+
+const isPieceAction = (a: InputAction): boolean => a === 'wall' || a === 'floor' || a === 'ramp' || a === 'roof';
+
 /**
- * The actions whose controls a practice step shows. Without quick build a piece
- * key only selects on keyboard and mouse, so the click that places it is added.
+ * The actions whose controls a practice step shows, for the mode the player is
+ * in (`building`) and what the device has a control for (`bound`). Without
+ * quick build a piece key only selects on keyboard and mouse, so the click that
+ * places it is added; a layout with no control per piece cycles to it instead.
  */
-export function objectiveActions(actions: readonly InputAction[], device: ReturnType<InputSystem['device']>, settings: Pick<Settings, 'quickBuild'>): InputAction[] {
-  const clicksToPlace = device === 'kbm' && !settings.quickBuild.kbm && actions.some((a) => a === 'wall' || a === 'floor' || a === 'ramp' || a === 'roof');
-  return clicksToPlace ? [...actions, 'place'] : [...actions];
+export function objectiveActions(
+  actions: readonly InputAction[],
+  device: ReturnType<InputSystem['device']>,
+  settings: Pick<Settings, 'quickBuild'>,
+  building = false,
+  bound: (action: InputAction) => boolean = () => true,
+): InputAction[] {
+  let list = [...actions];
+  if (building) {
+    // Already there, where the toggle would only leave again.
+    list = list.filter((a) => a !== 'buildToggle');
+    // A slot key leaves Build by itself; a pad's bumpers pick pieces there.
+    if (list.includes('slot2') && bound('slot2')) list = list.filter((a) => a !== 'nextSlot');
+    else if (list.some((a) => LEAVE_BUILD_FOR.has(a))) list = ['buildToggle', ...list.filter((a) => a !== 'slot2')];
+  }
+  const piece = list.find(isPieceAction);
+  if (!piece) return list;
+  if (!bound(piece)) return list.flatMap((a): InputAction[] => (a === piece ? ['prevSlot', 'nextSlot', 'place'] : [a]));
+  return device === 'kbm' && !settings.quickBuild.kbm ? [...list, 'place'] : list;
 }
 
 /**

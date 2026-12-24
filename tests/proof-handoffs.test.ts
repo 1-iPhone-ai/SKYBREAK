@@ -1317,6 +1317,29 @@ describe('no stuck movement', () => {
     expect(rig.state).toBe('playing');
   });
 
+  it.each(['keyboard', 'controller'] as const)('a direction let go during an edit does not carry on after confirming it (%s)', async (device) => {
+    const rig = await open();
+    // A wall on the deck, placed with the pad.
+    rig.tap(BTN.circle);
+    rig.tap(BTN.r2);
+    rig.tap(BTN.circle);
+    rig.seconds(0.5);
+    const walk = (on: boolean) => (device === 'keyboard' ? rig.key('KeyD', on) : rig.stick('left', on ? 0.45 : 0, 0));
+    const confirm = () => (device === 'keyboard' ? rig.tapKey('KeyG') : rig.tap(BTN.circle));
+    walk(true);
+    rig.seconds(0.1);
+    if (device === 'keyboard') {
+      rig.tapKey('KeyG');
+      expect(rig.me.mode).toBe('edit');
+    } else enterEdit(rig, 'default');
+    expect(speed(rig)).toBeGreaterThan(0.5);
+    walk(false);
+    rig.seconds(0.1);
+    confirm();
+    expect(rig.me.mode).toBe('combat');
+    still(rig);
+  });
+
   it('a click that takes over from the controller only captures the pointer', async () => {
     const rig = await open();
     const start = rig.ledger();
@@ -2246,6 +2269,20 @@ describe('settings, remapping and prompts from the menus', () => {
     expect(hints()).toBe('ArrowsMoveEnterSelectEscBack');
     rig.tap(BTN.down);
     expect(hints()).toBe(`D-padMove${accept}Select${back}Back`);
+  });
+
+  it('the settings screen redraws its prompts when the device changes on it', async () => {
+    const rig = await Rig.open({ pad: DUALSENSE });
+    rig.startPractice();
+    rig.tap(BTN.options);
+    rig.choose('Settings');
+    expect(rig.screen).toBe('settings');
+    const hints = () => rig.find('.sb-settings .sb-hints').textContent;
+    expect(hints()).toContain('✕');
+    rig.tapKey('ArrowDown');
+    expect(hints()).toContain('Esc');
+    rig.tap(BTN.down);
+    expect(hints()).toContain('✕');
   });
 });
 

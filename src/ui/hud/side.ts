@@ -26,7 +26,11 @@ export class Objectives {
     const input = f.ctx.input;
     const touch = input.device() === 'touch';
     const glyphs = (actions: InputAction[]) =>
-      touch ? [] : objectiveActions(actions, input.device(), f.ctx.settings).map((a) => ({ key: glyphFor(input, a), held: holdFor(input, a) })).filter((g) => g.key);
+      touch
+        ? []
+        : objectiveActions(actions, input.device(), f.ctx.settings, f.viewer.mode === 'build', (a) => input.glyph(a) !== '')
+            .map((a) => ({ key: glyphFor(input, a), held: holdFor(input, a) }))
+            .filter((g) => g.key);
     const key = `${touch}|${mode.objectives.map((o, i) => `${o.id}:${o.done}:${i === mode.current}:${glyphs(o.actions).map((g) => `${g.key}${g.held}`).join(',')}`).join('|')}`;
     if (key === this.key) return;
     this.key = key;

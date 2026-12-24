@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings, sanitizeSettings, type Settings } from '../src/app/settings';
 import { BINDING_CONTEXTS, CONTEXT_ACTIONS } from '../src/input/bindings';
 import { createInputSystem } from '../src/input/input';
-import type { InputSystem } from '../src/input/types';
+import type { InputAction, InputSystem } from '../src/input/types';
 import { v3, type Vec3 } from '../src/shared/math';
 import type { GameEvent } from '../src/sim/events';
 import { HEARING } from '../src/sim/tuning';
@@ -380,6 +380,28 @@ describe('key hints', () => {
     expect(objectiveActions(['jump'], 'kbm', settings)).toEqual(['jump']);
     settings.quickBuild.kbm = true;
     expect(objectiveActions(['buildToggle', 'ramp'], 'kbm', settings)).toEqual(['buildToggle', 'ramp']);
+  });
+
+  it('writes practice hints for the mode the player is in, on every layout', () => {
+    const settings = defaultSettings();
+    const shown = (input: InputSystem, device: 'kbm' | 'gamepad', building: boolean, ...actions: InputAction[]) =>
+      objectiveActions(actions, device, settings, building, (a) => input.glyph(a) !== '');
+    const pad = inputOn('gamepad');
+    const kbm = inputOn('kbm');
+    // In Build the toggle would only leave it again.
+    expect(shown(pad, 'gamepad', true, 'buildToggle', 'wall')).toEqual(['wall']);
+    // There the bumpers pick pieces: a pad leaves first, a slot key leaves by itself.
+    expect(shown(pad, 'gamepad', true, 'slot2', 'nextSlot')).toEqual(['buildToggle', 'nextSlot']);
+    expect(shown(kbm, 'kbm', true, 'slot2', 'nextSlot')).toEqual(['slot2']);
+    expect(shown(pad, 'gamepad', false, 'slot2', 'nextSlot')).toEqual(['slot2', 'nextSlot']);
+    expect(shown(pad, 'gamepad', true, 'aim', 'fire')).toEqual(['buildToggle', 'aim', 'fire']);
+    expect(shown(kbm, 'kbm', true, 'melee')).toEqual(['buildToggle', 'melee']);
+    expect(shown(pad, 'gamepad', true, 'edit', 'editSelect', 'editConfirm')).toEqual(['edit', 'editSelect', 'editConfirm']);
+    // With no control per piece, the pieces are cycled and then placed.
+    const alternate = inputOn('gamepad', { ...settings, controllerLayout: 'alternate' });
+    expect(shown(alternate, 'gamepad', false, 'buildToggle', 'wall')).toEqual(['buildToggle', 'prevSlot', 'nextSlot', 'place']);
+    expect(shown(alternate, 'gamepad', true, 'buildToggle', 'ramp')).toEqual(['prevSlot', 'nextSlot', 'place']);
+    for (const a of shown(alternate, 'gamepad', true, 'buildToggle', 'ramp')) expect(glyphFor(alternate, a)).not.toBe('');
   });
 
   it('mentions release only for a device that confirms edits on release', () => {

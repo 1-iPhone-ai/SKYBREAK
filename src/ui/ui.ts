@@ -119,6 +119,8 @@ class UiRoot implements Ui, UiEnv {
     // Menus write their key legends when shown: redraw them if the device changes there.
     input.events.onDeviceChange = () => {
       if (this.current === 'home' || this.current === 'practice' || this.current === 'pause' || this.current === 'results') this.views[this.current]!.show();
+      // Re-read in place, so focus stays where it was.
+      else if (this.current === 'settings') this.settingsScreen.refresh();
     };
     this.layout();
     this.show('loading');
