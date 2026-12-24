@@ -46,6 +46,10 @@ export interface ModeController {
   afterStep(events: GameEvent[]): void;
   hud(): ModeHud;
   takeRequest(): ModeRequest | null;
+  /** Whether building is free. Both members are absent where the option is not offered. */
+  readonly unlimited?: boolean;
+  /** Build practice only. */
+  setUnlimited?(on: boolean): void;
   botDebug(actorId: number): BotDebug | null;
   botStats(): { thinkMs: number; pathQueries: number; pathMs: number };
 }

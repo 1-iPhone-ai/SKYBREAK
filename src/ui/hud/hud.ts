@@ -63,7 +63,7 @@ export class Hud {
   constructor(env: UiEnv, layers: MapLayers) {
     this.minimap = new Minimap(layers);
     this.spectate = new SpectateBar(env);
-    this.combat = h('div', 'sb-hud-combat', this.cues.el, this.reticle.el, this.build.failure, this.build.target, this.prompts.interact, this.prompts.brace);
+    this.combat = h('div', 'sb-hud-combat', this.reticle.el, this.build.failure, this.build.target, this.prompts.interact, this.prompts.brace);
     this.bottom = h('div', 'sb-bc', this.prompts.toasts, this.prompts.hint, this.spectate.el, this.build.el, this.hotbar.el);
     this.el = h(
       'div',
@@ -71,6 +71,8 @@ export class Hud {
       this.cues.edges,
       this.labels.el,
       this.combat,
+      // Outside the combat layer: damage and sound cues stay up over the map and inventory.
+      this.cues.el,
       h('div', 'sb-tl', this.minimap.el, this.storm.el, this.bot.el),
       h('div', 'sb-tc', this.compass.el, this.prompts.tower, this.storm.warning, this.prompts.banner),
       h('div', 'sb-tr', this.match.el, this.objectives.el, this.drill.el, this.perf.el),

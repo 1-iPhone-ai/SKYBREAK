@@ -2,12 +2,14 @@
  * Pure UI logic: geometry, formatting and derived HUD facts. No DOM access, so
  * it runs under Node for tests/ui.test.ts.
  */
-import type { BindingContext, InputAction } from '../input/types';
-import { clamp, dist, wrapAngle, yawFromDir, type Vec3 } from '../shared/math';
+import type { Settings } from '../app/settings';
+import type { BindingContext, InputAction, InputSystem } from '../input/types';
+import { addScaled, clamp, dist, dot, sub, wrapAngle, yawFromDir, type Vec3 } from '../shared/math';
 import { TILE_GRID } from '../sim/build/patterns';
+import { chestPoint } from '../sim/combat/hitbox';
 import type { GameEvent, FootstepKind } from '../sim/events';
 import { HEARING } from '../sim/tuning';
-import type { PieceType, StormState } from '../sim/types';
+import type { Actor, ActorMode, PieceType, StormState } from '../sim/types';
 import type { ResultsReport } from './types';
 
 export interface XZ {
@@ -84,21 +86,45 @@ const FOOTSTEP_RANGE: Record<FootstepKind, number> = {
   crouch: HEARING.footstepCrouch,
 };
 
-function cueRange(e: GameEvent): { kind: CueKind; range: number; source: number | null; pos: Vec3 } | null {
+/** Share of its range a sound still carries behind cover: what bots hear by (bots/perception.ts). */
+const COVERED_SHOT = 0.7;
+const COVERED_BODY = 0.6;
+/** A shot passing this close to the chest is heard whatever the range or cover, as bots do. */
+const NEAR_MISS = 2.5;
+
+interface Noise {
+  kind: CueKind;
+  range: number;
+  source: number | null;
+  pos: Vec3;
+  /** Set where cover shortens the range: heard further out only if `probe` is in sight. */
+  cover?: { share: number; probe: Vec3 };
+}
+
+function noiseOf(e: GameEvent): Noise | null {
+  const body = (range: number, actor: number, pos: Vec3): Noise => ({
+    kind: 'step',
+    range,
+    source: actor,
+    pos,
+    cover: { share: COVERED_BODY, probe: { x: pos.x, y: pos.y + 0.8, z: pos.z } },
+  });
   switch (e.type) {
-    case 'shot':
-      return { kind: 'shot', range: e.weapon === 'longrifle' ? HEARING.longshot : HEARING.gunshot, source: e.actor, pos: e.pos };
+    case 'shot': {
+      const range = e.weapon === 'longrifle' ? HEARING.longshot : HEARING.gunshot;
+      return { kind: 'shot', range, source: e.actor, pos: e.pos, cover: { share: COVERED_SHOT, probe: e.pos } };
+    }
     case 'footstep':
-      return { kind: 'step', range: FOOTSTEP_RANGE[e.kind], source: e.actor, pos: e.pos };
+      return body(FOOTSTEP_RANGE[e.kind], e.actor, e.pos);
     case 'land':
-      return { kind: 'step', range: HEARING.land, source: e.actor, pos: e.pos };
+      return body(HEARING.land, e.actor, e.pos);
     case 'slide':
-      return { kind: 'step', range: HEARING.slide, source: e.actor, pos: e.pos };
+      return body(HEARING.slide, e.actor, e.pos);
     case 'mantle':
-      return { kind: 'step', range: HEARING.mantle, source: e.actor, pos: e.pos };
+      return body(HEARING.mantle, e.actor, e.pos);
     case 'swim':
     case 'splash':
-      return { kind: 'step', range: HEARING.swim, source: e.actor, pos: e.pos };
+      return body(HEARING.swim, e.actor, e.pos);
     case 'pieceDestroyed':
     case 'destructibleDestroyed':
       return { kind: 'break', range: HEARING.structureBreak, source: e.by, pos: e.pos };
@@ -111,15 +137,28 @@ function cueRange(e: GameEvent): { kind: CueKind; range: number; source: number 
   }
 }
 
+function segmentDistance(p: Vec3, a: Vec3, b: Vec3): number {
+  const ab = sub(b, a);
+  const length2 = dot(ab, ab);
+  const t = length2 > 0 ? clamp(dot(sub(p, a), ab) / length2, 0, 1) : 0;
+  return dist(p, addScaled(a, ab, t));
+}
+
 /**
- * The directional indicator an event produces for `viewer` standing at `at`, or
- * null. Uses exactly the ranges bots hear; the viewer's own noise is ignored.
+ * The directional indicator an event produces for `viewer`, or null. It carries
+ * as it does for bots: HEARING ranges measured from the ear and shortened by
+ * cover (`clear` tests a line of sight). The viewer's own noise is ignored.
  */
-export function soundCue(e: GameEvent, viewer: number, at: Vec3): SoundCue | null {
-  const c = cueRange(e);
-  if (!c || c.source === viewer) return null;
-  const d = dist(c.pos, at);
-  if (d > c.range) return null;
+export function soundCue(e: GameEvent, viewer: Actor, clear: (a: Vec3, b: Vec3) => boolean): SoundCue | null {
+  const c = noiseOf(e);
+  if (!c || c.source === viewer.id) return null;
+  const ear = { x: viewer.pos.x, y: viewer.pos.y + viewer.viewHeight, z: viewer.pos.z };
+  const d = dist(c.pos, ear);
+  const nearMiss = e.type === 'shot' && e.tracers.some((t) => segmentDistance(chestPoint(viewer), t.from, t.to) < NEAR_MISS);
+  if (!nearMiss) {
+    if (d > c.range) return null;
+    if (c.cover && d > c.range * c.cover.share && !clear(ear, c.cover.probe)) return null;
+  }
   return { kind: c.kind, pos: c.pos, range: c.range, distance: d, strength: clamp(1 - d / c.range, 0.2, 1) };
 }
 
@@ -344,4 +383,67 @@ export function actionContext(action: InputAction): BindingContext {
   if (INVENTORY_ACTIONS.includes(action)) return 'inventory';
   if (action.startsWith('ui')) return 'menu';
   return 'combat';
+}
+
+// ---------------------------------------------------------------- key hints
+
+/** One hint: the control glyphs (empty ones are not drawn) and what they do. */
+export type Hint = [keys: string[], text: string];
+
+type Glyphs = Pick<InputSystem, 'glyph' | 'device'>;
+
+/** Hints beside the full map for the current device. */
+export function mapHints(device: ReturnType<InputSystem['device']>, glyph: (action: InputAction) => string): Hint[] {
+  if (device === 'touch') return [[[], 'Tap the map to set or remove the waypoint']];
+  const pad = device === 'gamepad';
+  const cursor: InputAction[] = pad ? ['uiUp', 'uiLeft'] : ['uiUp', 'uiDown', 'uiLeft', 'uiRight'];
+  const rows: Hint[] = [
+    [cursor.map(glyph), 'Move cursor'],
+    [[glyph('uiAccept')], 'Set or remove'],
+    [[glyph('uiTabPrev'), glyph('uiTabNext')], 'Landmarks'],
+    [[glyph(pad ? 'uiBack' : 'map')], 'Close'],
+  ];
+  if (!pad) rows.unshift([[], 'Click sets the waypoint · right-click removes it']);
+  return rows;
+}
+
+/** The legend under the build and edit HUD, from that mode's own action map. */
+export function buildHints(mode: 'build' | 'edit', input: Glyphs, settings: Pick<Settings, 'confirmOnRelease'>): Hint[] {
+  const key = (action: InputAction) => input.glyph(action, mode);
+  if (mode === 'edit') {
+    // The same per-device preference the input layer applies to the command.
+    const release = settings.confirmOnRelease[input.device() === 'kbm' ? 'kbm' : 'gamepad'];
+    return [
+      [[key('editSelect')], 'Select tiles (hold to drag)'],
+      [[key('editConfirm')], release ? 'Confirm (or release)' : 'Confirm'],
+      [[key('editReset')], 'Reset'],
+      [[key('editCancel')], 'Cancel'],
+    ];
+  }
+  const rows: Hint[] = [
+    [[key('place')], 'Place'],
+    [[key('rotate')], 'Rotate'],
+    [[key('repair')], 'Repair'],
+    [[key('dismantle')], 'Dismantle (hold)'],
+    [[key('edit')], 'Edit'],
+    [[key('buildToggle')], 'Exit'],
+  ];
+  // Without a control per piece (the alternate pad layout), pieces are cycled.
+  const cycle = [key('prevSlot'), key('nextSlot')];
+  const unbound = (['wall', 'floor', 'ramp', 'roof'] as const).some((piece) => !key(piece));
+  if (unbound && cycle.some(Boolean)) rows.unshift([cycle, 'Choose piece']);
+  return rows;
+}
+
+/**
+ * The control on the interaction prompt. Build mode has its own map (Square
+ * repairs there on a pad), so the combat button is never borrowed: with no
+ * control to interact with, the prompt says to leave Build first.
+ */
+export function interactControl(mode: ActorMode, input: Glyphs): { key: string; blocked: string | null } {
+  const building = mode === 'build';
+  const key = input.glyph('interact', building ? 'build' : 'combat');
+  if (!building || key || input.device() === 'touch') return { key, blocked: null };
+  const exit = input.glyph('buildToggle', 'build');
+  return { key, blocked: exit ? `Leave Build (${exit}) first` : 'Leave Build first' };
 }

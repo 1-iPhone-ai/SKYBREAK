@@ -210,6 +210,26 @@ describe('reloading', () => {
   });
 });
 
+describe('camera', () => {
+  it('never sees from beyond a thin wall, however the view is turned', () => {
+    // A 0.24 m wall along x with its near face at z = 0.5; the player stands right against it.
+    const wall: ColliderDef = { shape: 'box', x: 0, z: 0.62, y0: 0, y1: 5, hx: 8, hz: 0.12, surface: 'stone', visual: 'stone' };
+    const sim = makeSim({ map: flatMap({ colliders: [wall] }) });
+    const a = sim.actor(0);
+    sim.placeActor(a, v3(0, 0, 0.1), 0);
+    let beyond = 0;
+    for (let yaw = -Math.PI; yaw < Math.PI; yaw += 0.05) {
+      for (let pitch = -1.2; pitch <= 1.2; pitch += 0.2) {
+        for (const shoulder of [-1, 1] as const) {
+          const cam = cameraPose(sim.world, { ...a, yaw, pitch, shoulder });
+          if (cam.origin.z > 0.5 - 0.02) beyond++;
+        }
+      }
+    }
+    expect(beyond).toBe(0);
+  });
+});
+
 describe('hit validation', () => {
   it('does no damage through a wall', () => {
     const { sim, me, them } = duel({ weapon: 'longrifle', colliders: [wall(0, 0, 8)] });

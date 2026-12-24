@@ -79,7 +79,8 @@ export class StormPanel {
     if (target) setStyle(this.arrow, 'transform', `rotate(${wrapAngle(f.ctx.viewYaw - target.yaw).toFixed(3)}rad)`);
     setClass(this.direction, 'is-outside', outside);
 
-    const damaging = outside && a.alive && f.overlay === null && (st.dps > 0 || st.stage === 'closed');
+    // Shown over the map and inventory too.
+    const damaging = outside && a.alive && (st.dps > 0 || st.stage === 'closed');
     show(this.warning, damaging);
     if (!damaging) return;
     setText(this.warnText, st.stage === 'closed' ? 'The storm has closed' : 'Outside the safe zone');

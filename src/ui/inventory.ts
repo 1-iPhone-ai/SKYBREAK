@@ -114,7 +114,7 @@ export class InventoryOverlay {
         this.splitSelected();
         return true;
       case 'moveItem':
-        this.toggleMove();
+        this.pressFocused();
         return true;
       case 'back':
         if (this.moving === null) return false;
@@ -139,6 +139,17 @@ export class InventoryOverlay {
     }
   }
 
+  /**
+   * Cross / Space. A pad has no other confirm button here, so this presses what
+   * is focused: a slot picks up or swaps (`press`), any other button acts.
+   */
+  private pressFocused(): void {
+    const slot = this.cards.findIndex((c) => c.el === this.env.nav.current);
+    if (this.moving === null && slot >= 0 && !this.slots[slot]) this.env.callbacks.sound('error');
+    else this.env.nav.activate(this.el);
+  }
+
+  /** The Move button: starts moving the selected slot, or cancels. */
   private toggleMove(): void {
     if (this.moving !== null) this.moving = null;
     else if (this.slots[this.selected]) this.moving = this.selected;

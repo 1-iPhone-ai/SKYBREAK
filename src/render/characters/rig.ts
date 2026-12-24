@@ -220,6 +220,9 @@ export function poseActor(anim: AnimState, input: PoseInput, out: PoseResult): S
   const sin = Math.sin(legsYaw);
   const localVx = vx * cos - vz * sin;
   const localVz = vx * sin + vz * cos;
+  const groundAt = input.groundAt;
+  const ground: GroundProbe | undefined =
+    groundAt && ((x, z, reach) => groundAt(pos.x + x * cos + z * sin, pos.z - x * sin + z * cos, pos.y + reach) - pos.y);
 
   const crouch = clamp((MOVEMENT.standView - a.viewHeight) / (MOVEMENT.standView - MOVEMENT.crouchView), 0, 1);
   let key: string = a.move;
@@ -346,6 +349,7 @@ export function poseActor(anim: AnimState, input: PoseInput, out: PoseResult): S
         skel.footR.set(0.14, 0.12, -0.7);
         skel.footL.set(-0.2, 0.1, -0.12);
         skel.footPitchR = 0.35;
+        if (ground) layOnSlope(skel, ground);
       } else if (air) {
         key = 'air';
         const falling = clamp(-a.vel.y / 9, 0, 1);
@@ -407,12 +411,10 @@ export function poseActor(anim: AnimState, input: PoseInput, out: PoseResult): S
           }
         }
         // Keep the feet on slopes and steps.
-        if (input.groundAt && crouch < 2) {
+        if (ground) {
           let lowest = 0;
           for (const foot of [skel.footL, skel.footR]) {
-            const wx = pos.x + foot.x * cos + foot.z * sin;
-            const wz = pos.z - foot.x * sin + foot.z * cos;
-            const dy = clamp(input.groundAt(wx, wz, pos.y + 0.5) - pos.y, -0.4, 0.4);
+            const dy = clamp(ground(foot.x, foot.z, 0.5), -0.4, 0.4);
             foot.y += dy;
             lowest = Math.min(lowest, dy);
           }
@@ -453,6 +455,58 @@ export function poseActor(anim: AnimState, input: PoseInput, out: PoseResult): S
     root.multiply(tilt);
   }
   return anim.last;
+}
+
+/**
+ * Height of the ground, relative to the actor's feet, under a body-space point,
+ * ignoring anything more than `reach` above them.
+ */
+type GroundProbe = (x: number, z: number, reach: number) => number;
+
+/** How far ahead of and behind the feet a slide's slope is measured. */
+const SLOPE_SAMPLE = 0.35;
+
+/**
+ * Tips the slide's hips and legs onto the incline they ride. The torso keeps its
+ * own lean, so the aim does not tip with the ground.
+ */
+function layOnSlope(skel: Skel, ground: GroundProbe): void {
+  // A change of more than a step is an edge, not a slope.
+  const step = MOVEMENT.stepHeight;
+  let rise = 0;
+  let run = 0;
+  for (const z of [-SLOPE_SAMPLE, SLOPE_SAMPLE]) {
+    const height = ground(0, z, step);
+    if (Math.abs(height) > step) continue;
+    rise -= Math.sign(z) * height;
+    run += SLOPE_SAMPLE;
+  }
+  const pitch = run > 0 ? Math.atan(rise / run) : 0;
+  // Turn about the ground under the hips, which keeps the leg lengths.
+  const pivot = skel.pelvis.z;
+  const hips = ground(0, pivot, step);
+  const under = Math.abs(hips) > step ? 0 : hips;
+  const cos = Math.cos(pitch);
+  const sin = Math.sin(pitch);
+  for (const point of [skel.pelvis, skel.footL, skel.footR]) {
+    const up = point.y;
+    const back = point.z - pivot;
+    point.y = under + up * cos - back * sin;
+    point.z = pivot + up * sin + back * cos;
+  }
+  skel.footPitchL += pitch;
+  skel.footPitchR += pitch;
+  // Cross slopes and crests, which one tilt cannot follow. Past an edge the leg stays as posed.
+  let lowest = 0;
+  for (const foot of [skel.footL, skel.footR]) {
+    const plane = under - (foot.z - pivot) * Math.tan(pitch);
+    const off = ground(foot.x, foot.z, plane + step) - plane;
+    if (Math.abs(off) > step) continue;
+    const dy = clamp(off, -0.25, 0.25);
+    foot.y += dy;
+    lowest = Math.min(lowest, dy);
+  }
+  skel.pelvis.y += lowest * 0.75;
 }
 
 /** Arm and weapon targets for whatever is held. */

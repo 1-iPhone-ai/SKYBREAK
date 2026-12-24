@@ -1,12 +1,26 @@
-/** Pure UI logic (no DOM): formatting, directions, cues, navigation, settings data. */
-import { describe, expect, it } from 'vitest';
+/**
+ * UI logic under Node: formatting, directions, cues, navigation, hints and
+ * settings data, plus a few overlay behaviours on a minimal element stand-in.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings, sanitizeSettings, type Settings } from '../src/app/settings';
 import { BINDING_CONTEXTS, CONTEXT_ACTIONS } from '../src/input/bindings';
-import { v3 } from '../src/shared/math';
+import { createInputSystem } from '../src/input/input';
+import type { InputSystem } from '../src/input/types';
+import { v3, type Vec3 } from '../src/shared/math';
 import type { GameEvent } from '../src/sim/events';
 import { HEARING } from '../src/sim/tuning';
+import type { Actor } from '../src/sim/types';
+import { show } from '../src/ui/dom';
+import { glyphFor, type UiEnv } from '../src/ui/env';
+import { FocusNav } from '../src/ui/focus';
+import type { Frame } from '../src/ui/hud/frame';
+import { Prompts } from '../src/ui/hud/prompts';
+import { StormPanel } from '../src/ui/hud/storm';
+import { InventoryOverlay } from '../src/ui/inventory';
 import {
   actionContext,
+  buildHints,
   cardinal,
   countdownFraction,
   cycleValue,
@@ -16,6 +30,8 @@ import {
   formatClock,
   formatTime,
   headingDeg,
+  interactControl,
+  mapHints,
   ordinal,
   pickSpatial,
   reasonSymbol,
@@ -30,9 +46,27 @@ import {
   type Box,
 } from '../src/ui/logic';
 import { formatNumber, resetTab, SETTINGS_TABS, UNEDITED_KEYS } from '../src/ui/settings/schema';
+import { SettingsScreen } from '../src/ui/settings/screen';
 import { stickResponse } from '../src/ui/settings/sticks';
 import { actionName, causeText, itemDetails, shortActionName } from '../src/ui/text';
 import type { ResultsReport } from '../src/ui/types';
+import { BTN, FakeDocument, FakeTarget, makePad, type FakePad } from './inputFakes';
+
+/** The real input layer on a fake window, showing keyboard or DualSense prompts. */
+function inputOn(device: 'kbm' | 'gamepad', settings = defaultSettings()): InputSystem {
+  const pads: FakePad[] = [];
+  const input = createInputSystem(new FakeTarget(), settings, {
+    getGamepads: () => pads as unknown as Gamepad[],
+    document: new FakeDocument(),
+    storage: { getItem: () => null, setItem: () => {} },
+  });
+  if (device === 'gamepad') {
+    pads[0] = makePad();
+    pads[0].buttons[BTN.cross] = { pressed: true, value: 1 };
+    input.update(0.016, { context: 'menu', actor: null, aimFriction: 0 });
+  }
+  return input;
+}
 
 describe('formatting', () => {
   it('rounds countdowns up and elapsed time down', () => {
@@ -76,23 +110,49 @@ describe('directions', () => {
 });
 
 describe('sound cues', () => {
-  const shot = (actor: number, x: number): GameEvent => ({ type: 'shot', actor, weapon: 'carbine', pos: v3(x, 0, 0), tracers: [], blocked: false });
+  const listener = { id: 0, pos: v3(), viewHeight: 1.6, height: 1.8 } as Actor;
+  const inSight = () => true;
+  const behindCover = () => false;
+  const shot = (actor: number, x: number, tracers: { from: Vec3; to: Vec3 }[] = []): GameEvent => ({ type: 'shot', actor, weapon: 'carbine', pos: v3(x, 0, 0), tracers, blocked: false });
+  const step = (kind: 'walk' | 'run' | 'sprint', x: number): GameEvent => ({ type: 'footstep', actor: 3, kind, pos: v3(x, 0, 0), surface: 'grass' });
 
   it('uses the ranges bots hear and ignores your own noise', () => {
-    const near = soundCue(shot(2, 30), 0, v3());
+    const near = soundCue(shot(2, 30), listener, inSight);
     expect(near?.kind).toBe('shot');
     expect(near?.range).toBe(HEARING.gunshot);
     expect(near!.strength).toBeGreaterThan(0.2);
-    expect(soundCue(shot(0, 30), 0, v3())).toBeNull();
-    expect(soundCue(shot(2, HEARING.gunshot + 1), 0, v3())).toBeNull();
+    expect(soundCue(shot(0, 30), listener, inSight)).toBeNull();
+    expect(soundCue(shot(2, HEARING.gunshot + 1), listener, inSight)).toBeNull();
   });
 
   it('covers footsteps by gait and ignores silent events', () => {
-    const step = (kind: 'walk' | 'sprint', x: number): GameEvent => ({ type: 'footstep', actor: 3, kind, pos: v3(x, 0, 0), surface: 'grass' });
     const between = (HEARING.footstepWalk + HEARING.footstepSprint) / 2;
-    expect(soundCue(step('walk', between), 0, v3())).toBeNull();
-    expect(soundCue(step('sprint', between), 0, v3())?.kind).toBe('step');
-    expect(soundCue({ type: 'notice', actor: 0, text: 'hi' }, 1, v3())).toBeNull();
+    expect(soundCue(step('walk', between), listener, inSight)).toBeNull();
+    expect(soundCue(step('sprint', between), listener, inSight)?.kind).toBe('step');
+    expect(soundCue({ type: 'notice', actor: 0, text: 'hi' }, listener, inSight)).toBeNull();
+  });
+
+  it('shortens shots and movement behind cover as bots do, but not breaking structures', () => {
+    for (const [event, range, share] of [
+      [(x: number) => shot(2, x), HEARING.gunshot, 0.7],
+      [(x: number) => step('run', x), HEARING.footstepRun, 0.6],
+    ] as const) {
+      expect(soundCue(event(range * share - 1), listener, behindCover)).not.toBeNull();
+      expect(soundCue(event(range * share + 1), listener, behindCover)).toBeNull();
+      expect(soundCue(event(range * share + 1), listener, inSight)).not.toBeNull();
+    }
+    const broken: GameEvent = { type: 'pieceDestroyed', pieceId: 1, piece: 'wall', pos: v3(HEARING.structureBreak - 1, 0, 0), by: 2, collapse: false };
+    expect(soundCue(broken, listener, behindCover)?.kind).toBe('break');
+    // The line of sight is checked from the ear to a body height above the feet.
+    const rays: Vec3[][] = [];
+    soundCue(step('run', 18), listener, (a, b) => rays.push([a, b]) > 0);
+    expect(rays).toEqual([[v3(0, 1.6, 0), v3(18, 0.8, 0)]]);
+  });
+
+  it('always shows a shot that passes close by', () => {
+    const nearMiss = [{ from: v3(120, 1, 0), to: v3(1, 1.2, 1) }];
+    expect(soundCue(shot(2, 120, nearMiss), listener, behindCover)?.kind).toBe('shot');
+    expect(soundCue(shot(2, 90, [{ from: v3(90, 1, 0), to: v3(1, 1.2, 9) }]), listener, behindCover)).toBeNull();
   });
 });
 
@@ -279,5 +339,234 @@ describe('text', () => {
     expect(itemDetails({ kind: 'consumable', id: 'cell', count: 2 }).length).toBeGreaterThan(0);
     expect(causeText('weapon', 'longrifle').length).toBeGreaterThan(0);
     expect(causeText('storm', null).toLowerCase()).toContain('storm');
+  });
+});
+
+describe('key hints', () => {
+  const mapKeys = (input: InputSystem) => mapHints(input.device(), (a) => glyphFor(input, a)).flatMap(([keys]) => keys);
+
+  it('shows every map control on both devices, following remaps', () => {
+    expect(mapKeys(inputOn('kbm'))).toEqual(['↑', '↓', '←', '→', 'Enter', 'Q', 'E', 'M']);
+    expect(mapKeys(inputOn('kbm', { ...defaultSettings(), keyBindings: { 'combat.map': ['KeyN'] } }))).toContain('N');
+    expect(mapKeys(inputOn('gamepad'))).toEqual(['↑', '←', '✕', 'L1', 'R1', '○']);
+  });
+
+  it('says how to choose a piece when pieces have no buttons of their own', () => {
+    const settings = defaultSettings();
+    const labels = (input: InputSystem) => buildHints('build', input, settings).map(([, text]) => text);
+    const alternate = inputOn('gamepad', { ...settings, controllerLayout: 'alternate' });
+    expect(buildHints('build', alternate, settings)[0]).toEqual([['L1', 'R1'], 'Choose piece']);
+    expect(labels(inputOn('gamepad'))).not.toContain('Choose piece');
+    expect(labels(inputOn('kbm'))).not.toContain('Choose piece');
+  });
+
+  it('mentions release only for a device that confirms edits on release', () => {
+    const settings = defaultSettings();
+    const confirm = (device: 'kbm' | 'gamepad') => buildHints('edit', inputOn(device), settings)[1]![1];
+    expect([confirm('kbm'), confirm('gamepad')]).toEqual(['Confirm', 'Confirm']);
+    settings.confirmOnRelease.gamepad = true;
+    expect([confirm('kbm'), confirm('gamepad')]).toEqual(['Confirm', 'Confirm (or release)']);
+  });
+
+  it('never borrows the combat button for the pickup prompt in Build', () => {
+    const pad = inputOn('gamepad');
+    expect(interactControl('combat', pad)).toEqual({ key: '□', blocked: null });
+    // Square repairs in Build, so it must not be offered there.
+    expect(interactControl('build', pad)).toEqual({ key: '', blocked: 'Leave Build (○) first' });
+    expect(interactControl('build', inputOn('kbm'))).toEqual({ key: 'E', blocked: null });
+  });
+});
+
+/** Just enough of an element for h(), button() and FocusNav (no layout or selectors). */
+class FakeElement {
+  readonly children: FakeElement[] = [];
+  parentElement: FakeElement | null = null;
+  readonly dataset: Record<string, string> = {};
+  readonly style = { setProperty: () => {} };
+  className = '';
+  textContent = '';
+  disabled = false;
+  private readonly attrs = new Map<string, string>();
+  private readonly listeners = new Map<string, ((e: unknown) => void)[]>();
+  readonly classList = {
+    contains: (c: string): boolean => this.className.split(' ').includes(c),
+    add: (c: string) => this.classList.toggle(c, true),
+    remove: (c: string) => this.classList.toggle(c, false),
+    toggle: (c: string, on = !this.classList.contains(c)) => {
+      this.className = [...this.className.split(' ').filter((x) => x && x !== c), ...(on ? [c] : [])].join(' ');
+    },
+  };
+  setAttribute(k: string, v: string): void {
+    this.attrs.set(k, v);
+  }
+  getAttribute(k: string): string | null {
+    return this.attrs.get(k) ?? null;
+  }
+  hasAttribute(k: string): boolean {
+    return this.attrs.has(k);
+  }
+  removeAttribute(k: string): void {
+    this.attrs.delete(k);
+  }
+  append(...nodes: (FakeElement | string)[]): void {
+    for (const n of nodes) {
+      if (typeof n === 'string') continue;
+      n.parentElement = this;
+      this.children.push(n);
+    }
+  }
+  replaceChildren(...nodes: FakeElement[]): void {
+    this.children.length = 0;
+    this.append(...nodes);
+  }
+  addEventListener(type: string, fn: (e: unknown) => void): void {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
+  }
+  dispatchEvent(e: { type: string }): void {
+    for (const fn of this.listeners.get(e.type) ?? []) fn(e);
+  }
+  click(): void {
+    this.dispatchEvent({ type: 'click' });
+  }
+  /** Depth-first descendants carrying an attribute, for '[name]' selectors. */
+  querySelectorAll(selector: string): FakeElement[] {
+    const name = selector.slice(1, -1);
+    return this.children.flatMap((c) => [...(c.hasAttribute(name) ? [c] : []), ...c.querySelectorAll(selector)]);
+  }
+  closest(selector: string): FakeElement | null {
+    return this.hasAttribute(selector.slice(1, -1)) ? this : (this.parentElement?.closest(selector) ?? null);
+  }
+  contains(node: FakeElement | null): boolean {
+    return !!node && (node === this || this.contains(node.parentElement));
+  }
+  getClientRects(): FakeElement[] {
+    return [this];
+  }
+  scrollIntoView(): void {}
+}
+
+const stubDocument = (): void => {
+  const create = () => new FakeElement();
+  vi.stubGlobal('document', { createElement: create, createElementNS: create });
+};
+
+describe('controls tab', () => {
+  beforeEach(() => {
+    stubDocument();
+    vi.stubGlobal('window', new FakeTarget()); // the diagram lights keys while it is shown
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('adds a control beside the current one, where Rebind replaces it', () => {
+    const settings = defaultSettings();
+    const keys = new FakeTarget();
+    const input = createInputSystem(keys, settings, {
+      getGamepads: () => [],
+      document: new FakeDocument(),
+      storage: { getItem: () => null, setItem: () => {} },
+    });
+    const env = {
+      input,
+      nav: new FocusNav(),
+      settings: () => settings,
+      commitSettings: () => {},
+      callbacks: { sound: () => {} },
+    } as unknown as UiEnv;
+    const screen = new SettingsScreen(env);
+    screen.show();
+    const bind = (label: string, code: string) => {
+      const buttons = (screen.el as unknown as FakeElement).querySelectorAll('[aria-label]');
+      buttons.find((b) => b.getAttribute('aria-label') === label)!.click();
+      keys.dispatch('keydown', { code, repeat: false });
+    };
+
+    bind('Add another control for Crouch / slide', 'ControlLeft');
+    expect(settings.keyBindings['combat.crouch']).toEqual(['KeyC', 'ControlLeft']);
+    bind('Rebind Crouch / slide', 'KeyZ');
+    expect(settings.keyBindings['combat.crouch']).toEqual(['KeyZ']);
+    screen.hide();
+  });
+});
+
+describe('overlays', () => {
+  beforeEach(stubDocument);
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('lets Cross or Space swap slots and press the focused button', () => {
+    const input = inputOn('gamepad');
+    const nav = new FocusNav();
+    const sounds: string[] = [];
+    let closed = 0;
+    const env = { nav, input, callbacks: { sound: (name: string) => sounds.push(name) } } as unknown as UiEnv;
+    const inventory = new InventoryOverlay(env, () => closed++);
+    const frame = {
+      viewer: {
+        inventory: {
+          slots: [{ kind: 'weapon', id: 'carbine', rarity: 0, mag: 10 }, null, { kind: 'consumable', id: 'mend', count: 2 }, null, null],
+          active: 0,
+          ammo: { light: 0, shells: 0, rifle: 0 },
+          salvage: 0,
+        },
+      },
+      sim: { ruleset: 'build' },
+      ctx: { input },
+    } as unknown as Frame;
+    show(inventory.el, true);
+    inventory.open(frame);
+    // Close, the five slots, then Move, Split and Drop.
+    const [close, ...rest] = (inventory.el as unknown as FakeElement).querySelectorAll('[data-nav]') as unknown as HTMLElement[];
+    const [first, empty, third, , , move] = rest;
+    const focus = (on: HTMLElement) => {
+      nav.set(on, false);
+      inventory.update(frame); // runs every frame in the game
+    };
+    const cross = (on: HTMLElement) => {
+      focus(on);
+      inventory.navigate({ type: 'moveItem', device: 'gamepad' });
+      inventory.update(frame);
+    };
+
+    cross(first!);
+    expect(first!.classList.contains('is-moving')).toBe(true);
+    cross(third!);
+    expect(inventory.takeOps()).toEqual([{ op: 'swap', a: 0, b: 2 }]);
+    cross(third!);
+    cross(third!); // the same slot again puts it back
+    cross(empty!);
+    expect(inventory.takeOps()).toEqual([]);
+    expect(sounds).toEqual(['error']);
+
+    focus(third!); // passing over a slot selects it
+    cross(move!);
+    expect(third!.classList.contains('is-moving')).toBe(true);
+    cross(move!);
+    expect(third!.classList.contains('is-moving')).toBe(false);
+    cross(close!);
+    expect(closed).toBe(1);
+    expect(inventory.takeOps()).toEqual([]);
+  });
+
+  it('keeps the tower and storm warnings up over the map and inventory', () => {
+    const f = {
+      viewer: { alive: true, pos: v3(), move: 'ground' },
+      overlay: 'inventory',
+      self: false,
+      time: 0,
+      ctx: { viewYaw: 0, mode: { banner: null }, input: inputOn('kbm') },
+      sim: {
+        env: { fallWarning: () => ({ tower: 0, direction: 0, timeLeft: 2 }), braceInfo: () => null },
+        storm: {
+          state: { stage: 'close', cycle: 1, timeLeft: 5, dps: 2, next: null },
+          directionToSafety: () => ({ distance: 30, yaw: 0 }),
+          isOutside: () => true,
+        },
+      },
+    } as unknown as Frame;
+    const prompts = new Prompts();
+    const storm = new StormPanel();
+    prompts.update(f);
+    storm.update(f);
+    expect(prompts.tower.hasAttribute('hidden')).toBe(false);
+    expect(storm.warning.hasAttribute('hidden')).toBe(false);
   });
 });

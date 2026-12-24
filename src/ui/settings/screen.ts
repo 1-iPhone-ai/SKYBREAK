@@ -1,5 +1,5 @@
 import { defaultSettings, type Settings } from '../../app/settings';
-import type { BindingContext, BindingRow, UiAction } from '../../input/types';
+import type { BindingContext, BindingRow, InputSystem, UiAction } from '../../input/types';
 import { h, setText, show } from '../dom';
 import { glyphFor, type ScreenView, type UiEnv } from '../env';
 import { button, choice, glyph, segmented, slider, toggle, type Control } from '../widgets';
@@ -9,6 +9,9 @@ import { formatNumber, resetTab, SETTINGS_TABS, type SettingRow, type TabId } fr
 import { StickPreview } from './sticks';
 
 const CAPTURE_TIMEOUT_MS = 8000;
+
+/** `capture` as the input layer implements it: `append` keeps the current controls (not yet in InputSystem). */
+type Capture = (...args: [...Parameters<InputSystem['capture']>, options?: { append?: boolean }]) => void;
 
 export class SettingsScreen implements ScreenView {
   readonly el: HTMLElement;
@@ -73,7 +76,7 @@ export class SettingsScreen implements ScreenView {
 
   show(): void {
     this.visible = true;
-    this.message.textContent = '';
+    setText(this.message, '');
     this.open(this.tab);
   }
 
@@ -114,7 +117,7 @@ export class SettingsScreen implements ScreenView {
     const extra: HTMLElement[] = [];
     if (tab === 'controls') {
       this.controls = new ControlsPanel(this.env, {
-        capture: (device, context, row) => this.startCapture(device, context, row),
+        capture: (device, context, row, append) => this.startCapture(device, context, row, append),
         changed: () => this.env.commitSettings(),
       });
       extra.push(this.controls.el);
@@ -214,25 +217,29 @@ export class SettingsScreen implements ScreenView {
     setText(this.message, `${def.label} settings restored to defaults.`);
   }
 
-  private startCapture(device: 'kbm' | 'gamepad', context: BindingContext, row: BindingRow): void {
+  private startCapture(device: 'kbm' | 'gamepad', context: BindingContext, row: BindingRow, append: boolean): void {
     this.cancelCapture();
     const token = ++this.captureToken;
     this.capturingNow = true;
     setText(this.captureTitle, device === 'gamepad' ? 'Press a controller button' : 'Press a key or mouse button');
-    setText(this.captureText, `New binding for “${row.label}”.`);
+    setText(this.captureText, append ? `Another control for “${row.label}”; the current one stays.` : `New binding for “${row.label}”.`);
     show(this.captureModal, true);
     this.captureTimer = setTimeout(() => {
       this.env.input.cancelCapture();
-      this.finishCapture(token, { ok: false });
+      this.finishCapture(token, { ok: false }, append);
     }, CAPTURE_TIMEOUT_MS);
-    this.env.input.capture(device, context, row.action, (result) => this.finishCapture(token, result));
+    const capture: Capture = this.env.input.capture.bind(this.env.input);
+    capture(device, context, row.action, (result) => this.finishCapture(token, result, append), { append });
   }
 
-  private finishCapture(token: number, result: { ok: boolean; conflict?: string }): void {
+  private finishCapture(token: number, result: { ok: boolean; conflict?: string }, append: boolean): void {
     if (token !== this.captureToken || !this.capturingNow) return;
     this.closeCapture();
     this.quietUntil = performance.now() + 250;
-    if (result.ok) setText(this.message, result.conflict ? `Binding saved. Swapped with ${result.conflict}.` : 'Binding saved.');
+    const saved = append ? 'Binding added' : 'Binding saved';
+    // Nothing is freed when adding, so a clashing action loses the control instead of swapping.
+    const moved = append ? 'Taken from' : 'Swapped with';
+    if (result.ok) setText(this.message, result.conflict ? `${saved}. ${moved} ${result.conflict}.` : `${saved}.`);
     else setText(this.message, result.conflict ? `Not bound: already used by ${result.conflict}.` : 'Binding unchanged.');
     if (result.ok) this.env.commitSettings();
     else if (result.conflict) this.env.callbacks.sound('error');

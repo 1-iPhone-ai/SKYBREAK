@@ -479,7 +479,8 @@ export const CAMERA = {
   adsShoulder: 0.5,
   lift: 0.22,
   fov: 75,
-  minDistance: 0.35,
+  /** Distance the lens keeps from any surface it is pulled in against. */
+  clearance: 0.2,
   adsTime: 0.14,
 } as const;
 
@@ -539,4 +540,21 @@ export const NAV = {
   maxNodes: 60000,
   /** Longest straight segment route smoothing will merge. */
   maxShortcut: 120,
+} as const;
+
+/** What both sides of the 1v1 drill start with (salvage under the build ruleset only). */
+export const DRILL = {
+  ammo: { light: 120, shells: 24, rifle: 15 } as Record<AmmoType, number>,
+  mend: 2,
+  cell: 3,
+  salvage: 180,
+} as const;
+
+/** The practice course and the helpers that populate it. */
+export const PRACTICE = {
+  /** Seconds before a downed player, target or rival is put back. */
+  respawnDelay: 2,
+  /** Seconds the rival holds its perch, and rests at the bottom. */
+  perchTime: 6,
+  restTime: 4,
 } as const;

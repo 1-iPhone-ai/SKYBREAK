@@ -1,7 +1,7 @@
 /**
  * Screen-space warnings around the centre: damage direction arcs, coarse sound
- * indicators (the same ranges bots hear; never exact positions) and edge
- * flashes for damage, broken shields, low health and the storm.
+ * indicators (as far as bots would hear; never exact positions) and edge flashes
+ * for damage, broken shields, low health and the storm.
  */
 import type { Vec3 } from '../../shared/math';
 import type { GameEvent } from '../../sim/events';
@@ -68,7 +68,7 @@ export class Cues {
 
   /** Adds or refreshes a directional sound indicator for an audible event. */
   hear(e: GameEvent, f: Frame): void {
-    const cue = soundCue(e, f.viewer.id, f.viewer.pos);
+    const cue = soundCue(e, f.viewer, (a, b) => f.sim.world.segmentClear(a, b, 'sight'));
     if (!cue) return;
     const sector = sectorAngle(relativeAngle(0, f.viewer.pos, cue.pos));
     let c = this.cues.find((x) => x.kind === cue.kind && Math.abs(x.sector - sector) < 0.01);

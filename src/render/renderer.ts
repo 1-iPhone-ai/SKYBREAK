@@ -291,6 +291,8 @@ class Renderer implements GameRenderer {
     const follow = view.camera.mode === 'follow' ? view.camera : null;
     this.viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.viewProjection);
+    // Zooming in makes distant things larger, so keep them detailed further out.
+    const zoom = Math.max(1, 70 / camera.fov);
     w.characters.update({
       dt,
       time: this.time,
@@ -300,11 +302,10 @@ class Renderer implements GameRenderer {
       viewedId: follow?.actorId ?? null,
       viewYaw: follow?.yaw ?? 0,
       viewPitch: follow?.pitch ?? 0,
-      // Zooming in makes distant figures larger, so keep them detailed further out.
-      detail: this.preset.characterDetail * Math.max(1, 70 / camera.fov),
+      detail: this.preset.characterDetail * zoom,
       hideViewed: this.rig.scoped,
     });
-    w.effects.update(dt, eye, stormDepth);
+    w.effects.update(dt, eye, zoom, stormDepth);
     w.overlays.update(dt, view, follow ? (this.sim?.actors[follow.actorId] ?? null) : null, eye);
     this.gl.render(this.scene, camera);
   }

@@ -24,6 +24,11 @@ export function glyph(label: string, cls = ''): HTMLElement {
   return h('kbd', { class: `sb-glyph ${cls}`, text: label || '·' });
 }
 
+/** A key hint: the glyphs (empty ones skipped) followed by what they do. */
+export function hint(keys: readonly string[], text: string): HTMLElement {
+  return h('span', 'sb-hint', ...keys.filter(Boolean).map((k) => glyph(k)), text);
+}
+
 export interface Control {
   el: HTMLElement;
   refresh(): void;

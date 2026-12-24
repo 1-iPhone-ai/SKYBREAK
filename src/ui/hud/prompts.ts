@@ -10,7 +10,7 @@ import type { InputAction } from '../../input/types';
 import { h, icon, pulse, setClass, setStyle, setText, show } from '../dom';
 import { glyphFor } from '../env';
 import { arrowIcon, towerIcon, warnIcon } from '../icons';
-import { footprintExit } from '../logic';
+import { footprintExit, interactControl } from '../logic';
 import { glyph } from '../widgets';
 import type { Frame } from './frame';
 
@@ -119,14 +119,17 @@ export class Prompts {
 
   private updateInteract(f: Frame): void {
     const a = f.viewer;
-    this.prompt = f.self && a.alive && f.overlay === null ? describePrompt(f.sim, a) : null;
-    const p = this.prompt;
+    const p = f.self && a.alive && f.overlay === null ? describePrompt(f.sim, a) : null;
     show(this.interact, !!p);
+    this.prompt = null;
     if (!p) return;
+    const control = interactControl(a.mode, f.ctx.input);
+    // The hotbar previews the pickup only when a button would actually do it.
+    if (!control.blocked) this.prompt = p;
     const item = p.target.kind === 'loot' ? f.sim.loot.items.get(p.target.id)?.content : undefined;
     const full = p.action === 'full';
-    show(this.key, !full && f.ctx.input.device() !== 'touch');
-    setText(this.key, glyphFor(f.ctx.input, 'interact', 'combat'));
+    show(this.key, !full && control.key !== '');
+    setText(this.key, control.key);
     setClass(this.interact, 'is-full', full);
     setText(this.verb, VERB[p.action]);
     show(this.verb, VERB[p.action] !== '');
@@ -139,8 +142,9 @@ export class Prompts {
       p.count === null ? '' : item?.kind === 'weapon' ? `${p.count} loaded` : item?.kind === 'consumable' ? `×${p.count}` : `${p.count}`;
     setText(this.count, countText);
     let replace = '';
-    if (p.action === 'replace' && p.replacing) replace = `Drops ${p.replacing} from slot ${p.slot + 1}`;
-    else if (full) replace = 'Use or drop one first';
+    if (full) replace = 'Use or drop one first';
+    else if (control.blocked) replace = control.blocked;
+    else if (p.action === 'replace' && p.replacing) replace = `Drops ${p.replacing} from slot ${p.slot + 1}`;
     else if (p.action === 'take' && p.slot >= 0) replace = `Goes into slot ${p.slot + 1}`;
     else if (p.action === 'stack' && p.slot >= 0) replace = `Adds to slot ${p.slot + 1}`;
     setText(this.replace, replace);
@@ -170,7 +174,8 @@ export class Prompts {
 
   private updateTower(f: Frame): void {
     const a = f.viewer;
-    const warning = a.alive && f.overlay === null ? f.sim.env.fallWarning(a.pos) : null;
+    // Shown over the map and inventory too.
+    const warning = a.alive ? f.sim.env.fallWarning(a.pos) : null;
     show(this.tower, !!warning);
     if (!warning) return;
     const info = f.sim.env.braceInfo(warning.tower, warning.direction);

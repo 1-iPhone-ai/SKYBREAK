@@ -3,16 +3,14 @@
  * failures with a symbol and reason, edit instructions with a tile preview and
  * the health and owner of the targeted piece.
  */
-import type { InputAction, BindingContext } from '../../input/types';
 import { isAllowedPattern, TILE_GRID } from '../../sim/build/patterns';
 import { BUILD } from '../../sim/tuning';
 import type { Actor, PieceType } from '../../sim/types';
 import { h, icon, pulse, setClass, setHtml, setStyle, setText, show } from '../dom';
-import { glyphFor } from '../env';
 import { pieceIcon, reasonIcon, salvageIcon, warnIcon } from '../icons';
-import { editGridOrder, facingQuadrant, reasonSymbol } from '../logic';
+import { buildHints, editGridOrder, facingQuadrant, reasonSymbol } from '../logic';
 import { PIECE_NAME } from '../text';
-import { glyph } from '../widgets';
+import { glyph, hint } from '../widgets';
 import type { Frame } from './frame';
 
 const PIECES: PieceType[] = ['wall', 'floor', 'ramp', 'roof'];
@@ -128,8 +126,10 @@ export class BuildHud {
     const free = f.sim.options.unlimitedSalvage === true;
     for (const type of PIECES) {
       const card = this.cards[type];
-      setText(card.key, glyphFor(f.ctx.input, type, 'build'));
-      show(card.key, f.ctx.input.device() !== 'touch');
+      // Empty on touch and where pieces are cycled instead (see the legend).
+      const key = f.ctx.input.glyph(type, 'build');
+      setText(card.key, key);
+      show(card.key, key !== '');
       setClass(card.el, 'is-selected', a.build.piece === type);
       setClass(card.el, 'is-poor', !free && a.inventory.salvage < BUILD.cost[type]);
     }
@@ -173,29 +173,11 @@ export class BuildHud {
   }
 
   private updateActions(f: Frame, mode: 'build' | 'edit'): void {
-    const input = f.ctx.input;
-    const touch = input.device() === 'touch';
-    const g = (action: InputAction, context: BindingContext) => (touch ? '' : glyphFor(input, action, context));
-    const rows: [string, string][] =
-      mode === 'build'
-        ? [
-            [g('place', 'build'), 'Place'],
-            [g('rotate', 'build'), 'Rotate'],
-            [g('repair', 'build'), 'Repair'],
-            [g('dismantle', 'build'), 'Dismantle (hold)'],
-            [g('edit', 'build'), 'Edit'],
-            [g('buildToggle', 'build'), 'Exit'],
-          ]
-        : [
-            [g('editSelect', 'edit'), 'Select tiles (hold to drag)'],
-            [g('editConfirm', 'edit'), f.ctx.settings.confirmOnRelease ? 'Confirm (or release)' : 'Confirm'],
-            [g('editReset', 'edit'), 'Reset'],
-            [g('editCancel', 'edit'), 'Cancel'],
-          ];
-    const key = rows.map((r) => r.join(':')).join('|');
+    const rows = buildHints(mode, f.ctx.input, f.ctx.settings);
+    const key = JSON.stringify(rows);
     if (key === this.actionsKey) return;
     this.actionsKey = key;
-    this.actions.replaceChildren(...rows.map(([k, label]) => h('span', 'sb-hint', k ? glyph(k) : null, label)));
+    this.actions.replaceChildren(...rows.map(([keys, text]) => hint(keys, text)));
   }
 
   private updateFailure(f: Frame, mode: 'combat' | 'build' | 'edit'): void {

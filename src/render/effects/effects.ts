@@ -4,7 +4,7 @@
  */
 import { Color, Group, Vector3 } from 'three';
 import type { MapData } from '../../map/types';
-import { dist, type Vec3 } from '../../shared/math';
+import { dist, lerp3, type Vec3 } from '../../shared/math';
 import type { GameEvent } from '../../sim/events';
 import type { Sim } from '../../sim/sim';
 import type { Surface } from '../../sim/types';
@@ -59,6 +59,15 @@ const C = {
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
+/** Surface hits are drawn this far out at normal zoom; aimed, that covers each gun's full range. */
+const IMPACT_RANGE = 160;
+
+/** Where the segment from `from` to `to` dives under water standing at `level`, if it does. */
+function waterEntry(from: Vec3, to: Vec3, level: number): Vec3 | null {
+  if (from.y < level || to.y >= level) return null;
+  return lerp3(from, to, (from.y - level) / (from.y - to.y));
+}
+
 export class Effects {
   readonly group = new Group();
   private readonly glow: ParticlePool;
@@ -73,6 +82,8 @@ export class Effects {
   private trailClock = 0;
   private stormClock = 0;
   private reducedMotion = false;
+  /** How much the camera magnifies; distant hits are drawn that much further out. */
+  private zoom = 1;
 
   constructor(preset: QualityPreset) {
     this.glow = new ParticlePool(preset.particles, true);
@@ -243,6 +254,8 @@ export class Effects {
     if (!sim) return;
     const near = (p: Vec3, d: number) => Math.hypot(p.x - this.camera.x, p.y - this.camera.y, p.z - this.camera.z) < d;
     const localId = sim.actors.find((a) => !a.isBot)?.id ?? -1;
+    const waterLevel = this.map?.waterLevel ?? -Infinity;
+    const impactRange = IMPACT_RANGE * this.zoom;
     for (const e of events) {
       switch (e.type) {
         case 'footstep':
@@ -291,7 +304,12 @@ export class Effects {
             if (scatter || long) this.puff(from, C.dust, 2, 0.5, 0.25, 0.5, 0.35);
           }
           const color = long ? C.tracerLong : scatter ? C.tracerScatter : C.tracer;
-          for (const t of e.tracers) this.tracers.add(from, t.to, color, long ? 22 : scatter ? 3.5 : 8, long ? 1.6 : scatter ? 0.6 : 1);
+          for (const t of e.tracers) {
+            this.tracers.add(from, t.to, color, long ? 22 : scatter ? 3.5 : 8, long ? 1.6 : scatter ? 0.6 : 1);
+            // The sim's ray carries on to the bed; what shows is the splash where it goes in.
+            const entry = waterEntry(from, t.to, waterLevel);
+            if (entry && near(entry, impactRange)) this.splash(entry, 0.45);
+          }
           if (e.blocked && e.tracers[0]) {
             // Cover in front of the muzzle: a red ring marks where the shot died.
             this.ring(e.tracers[0].to, C.blocked, 0.12, 0.5, 0.35, false, 1);
@@ -300,7 +318,7 @@ export class Effects {
           break;
         }
         case 'impact':
-          if (e.surface !== 'flesh' && near(e.pos, 140)) this.surfaceHit(e.pos, e.normal, e.surface);
+          if (e.surface !== 'flesh' && e.pos.y >= waterLevel && near(e.pos, impactRange)) this.surfaceHit(e.pos, e.normal, e.surface);
           break;
         case 'hit': {
           if (e.cause === 'storm') break;
@@ -453,8 +471,9 @@ export class Effects {
 
   // ------------------------------------------------------------ continuous
 
-  update(dt: number, camera: Vector3, stormDepth: number): void {
+  update(dt: number, camera: Vector3, zoom: number, stormDepth: number): void {
     this.camera.copy(camera);
+    this.zoom = zoom;
     this.clock += dt;
     this.windClock += dt;
     this.trailClock += dt;

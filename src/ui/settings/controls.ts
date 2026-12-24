@@ -17,8 +17,8 @@ const CONTEXTS: { value: BindingContext; label: string }[] = [
 ];
 
 export interface ControlsHooks {
-  /** Wait for a physical press and bind it (the screen shows the modal). */
-  capture(device: BindDevice, context: BindingContext, row: BindingRow): void;
+  /** Wait for a physical press and bind it (the screen shows the modal). `append` keeps the current controls. */
+  capture(device: BindDevice, context: BindingContext, row: BindingRow, append: boolean): void;
   /** Bindings changed: persist them. */
   changed(): void;
 }
@@ -128,9 +128,19 @@ export class ControlsPanel {
     );
     const actions = h('span', 'sb-bind-actions');
     if (row.remappable) {
-      const rebind = button('Rebind', () => this.hooks.capture(this.device, this.context, row), { class: 'sb-btn sb-btn-small' });
+      const rebind = button('Rebind', () => this.hooks.capture(this.device, this.context, row, false), { class: 'sb-btn sb-btn-small' });
       rebind.dataset.key = `${row.action}:rebind`;
       rebind.setAttribute('aria-label', `Rebind ${row.label}`);
+      actions.append(rebind);
+      // A second control for the same action (say Ctrl beside C), where Rebind would replace.
+      if (row.codes.length) {
+        const add = button(this.device === 'kbm' ? 'Add key' : 'Add button', () => this.hooks.capture(this.device, this.context, row, true), {
+          class: 'sb-btn sb-btn-small sb-btn-quiet',
+        });
+        add.dataset.key = `${row.action}:add`;
+        add.setAttribute('aria-label', `Add another control for ${row.label}`);
+        actions.append(add);
+      }
       const reset = button(
         'Reset',
         () => {
@@ -143,7 +153,7 @@ export class ControlsPanel {
       );
       reset.dataset.key = `${row.action}:reset`;
       reset.setAttribute('aria-label', `Reset ${row.label}`);
-      actions.append(rebind, reset);
+      actions.append(reset);
     } else {
       actions.append(h('span', { class: 'sb-fixed', text: 'Fixed' }));
     }

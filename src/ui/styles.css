@@ -2627,7 +2627,7 @@
 }
 
 /* Damage direction and coarse sound indicators */
-/* Critical cues draw over contextual prompts. */
+/* Critical cues draw over contextual prompts and the full-screen overlays. */
 .sb-cues {
   z-index: 1;
 }
@@ -3381,9 +3381,21 @@
 }
 
 /* HUD states */
-.sb-hud.is-overlay .sb-tc,
 .sb-hud.is-overlay .sb-labels {
   opacity: 0;
+}
+
+/*
+ * The map and inventory dim the HUD, but critical cues stay above them: edge
+ * flashes, damage arcs and sounds (.sb-cues is always raised), and the tower
+ * and storm warnings in the top column.
+ */
+.sb-ui:is([data-overlay='map'], [data-overlay='inventory']) :is(.sb-edges, .sb-tc) {
+  z-index: 1;
+}
+
+.sb-ui:is([data-overlay='map'], [data-overlay='inventory']) .sb-compass {
+  visibility: hidden;
 }
 
 .sb-hud.is-dead .sb-bl,

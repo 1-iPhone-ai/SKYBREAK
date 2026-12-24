@@ -8,8 +8,8 @@ import type { MapData } from '../../map/types';
 import { h, icon, setText, show } from '../dom';
 import { glyphFor, type UiEnv } from '../env';
 import { closeIcon, pinIcon, stormIcon } from '../icons';
-import { formatClock, stormSummary } from '../logic';
-import { button, glyph } from '../widgets';
+import { formatClock, mapHints, stormSummary } from '../logic';
+import { button, hint } from '../widgets';
 import type { Frame } from '../hud/frame';
 import { fitCanvas, MapLayers, renderMap, viewToWorld, worldToView, type MapView } from './draw';
 
@@ -267,23 +267,11 @@ export class FullMap {
       const item = this.list[i];
       if (item) setText(item.dist, `${Math.round(distXZ(me, l))} m`);
     });
-    const input = f.ctx.input;
-    const device = input.device();
-    const key = `${device}:${input.padKind() ?? ''}`;
+    const rows = mapHints(f.ctx.input.device(), (action) => glyphFor(f.ctx.input, action));
+    // Keyed on the resolved glyphs, so remaps and another pad show up.
+    const key = JSON.stringify(rows);
     if (key === this.hintKey) return;
     this.hintKey = key;
-    const hint = (keys: string[], text: string) => h('span', 'sb-hint', ...keys.filter(Boolean).map((k) => glyph(k)), text);
-    const rows =
-      device === 'gamepad'
-        ? [
-            hint([glyphFor(input, 'uiUp'), glyphFor(input, 'uiLeft')], 'Move cursor'),
-            hint([glyphFor(input, 'uiAccept')], 'Set or remove'),
-            hint([glyphFor(input, 'uiTabPrev'), glyphFor(input, 'uiTabNext')], 'Landmarks'),
-            hint([glyphFor(input, 'uiBack')], 'Close'),
-          ]
-        : device === 'touch'
-          ? [hint([], 'Tap the map to set or remove the waypoint')]
-          : [hint([], 'Click sets the waypoint · right-click removes it'), hint([glyphFor(input, 'map', 'combat')], 'Close')];
-    this.hints.replaceChildren(...rows);
+    this.hints.replaceChildren(...rows.map(([keys, text]) => hint(keys, text)));
   }
 }
