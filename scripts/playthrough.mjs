@@ -115,33 +115,48 @@ async function drop(page, d, { target, jumpAt }) {
 }
 
 /** Walks a navigation route, giving up quietly if the player is eliminated on the way. */
-async function travel(d, sim, to) {
+async function travel(d, sim, to, stop = () => false) {
   const s = await d.state();
   const route = sim.nav.findPath(s.me.pos, { x: to.x, y: to.y ?? s.me.pos.y, z: to.z }).map((p) => ({ x: p.x, z: p.z }));
   for (const point of route.length ? route : [to]) {
-    await d.moveTo(point, { sprint: true, tolerance: 1, until: (now) => !now.me.alive }).catch(() => {});
-    if (!(await d.state()).me.alive) return false;
+    await d.moveTo(point, { sprint: true, tolerance: 1, until: (now) => !now.me.alive || stop(now) }).catch(() => {});
+    const now = await d.state();
+    if (!now.me.alive) return false;
+    if (stop(now)) break;
   }
   return true;
+}
+
+/** The living bots within shooting range of a snapshot with a clear line to them, nearest first. */
+function inSight(sim, s, range = 70) {
+  const eye = { x: s.me.pos.x, y: s.me.pos.y + s.me.viewHeight, z: s.me.pos.z };
+  return s.actors
+    .filter((a) => a.id !== 0 && a.alive && dist(a, s.me.pos) < range)
+    .map((a) => ({ a, chest: { x: a.x, y: a.y + 1.1, z: a.z } }))
+    .filter(({ chest }) => sim.world.segmentClear(eye, chest, 'shots'))
+    .sort((p, q) => dist(p.a, s.me.pos) - dist(q.a, s.me.pos));
 }
 
 /** Shoots at whoever is in sight until something takes damage, the player falls or time runs out. */
 async function fight(page, d, sim, seconds) {
   const end = Date.now() + seconds * 1000;
   let dealt = 0;
+  let turns = 0;
   while (Date.now() < end && dealt === 0) {
     const s = await d.state();
     if (!s.me.alive || s.state !== 'playing') break;
-    const eye = { x: s.me.pos.x, y: s.me.pos.y + s.me.viewHeight, z: s.me.pos.z };
-    const seen = s.actors
-      .filter((a) => a.id !== 0 && a.alive && dist(a, s.me.pos) < 70)
-      .map((a) => ({ a, chest: { x: a.x, y: a.y + 1.1, z: a.z } }))
-      .filter(({ chest }) => sim.world.segmentClear(eye, chest, 'shots'))
-      .sort((p, q) => dist(p.a, s.me.pos) - dist(q.a, s.me.pos));
+    const seen = inSight(sim, s);
     if (!seen.length) {
-      await d.turn(1.2, -s.look.pitch); // look around
+      // A full turn with nobody in view: go to the nearest one until somebody is.
+      if (++turns < 6) await d.turn(1.2, -s.look.pitch);
+      else {
+        turns = 0;
+        const foe = s.actors.filter((a) => a.id !== 0 && a.alive).sort((a, b) => dist(a, s.me.pos) - dist(b, s.me.pos))[0];
+        if (foe) await travel(d, sim, foe, (now) => inSight(sim, now, 40).length > 0);
+      }
       continue;
     }
+    turns = 0;
     const { a, chest } = seen[0];
     await d.aimAt(chest, 0.015);
     await d.aimDown(true);
@@ -260,7 +275,7 @@ for (const ruleset of rulesets) {
     if (report.weapon) {
       if ((await d.state()).me.alive) report.mastFelled = await fellMast(d, match.sim, match.view);
       if (report.mastFelled) await screenshot(page, `${ruleset}-mast`, 'playthrough');
-      report.damageDealt = Math.round(await fight(page, d, match.sim, 60));
+      report.damageDealt = Math.round(await fight(page, d, match.sim, 180));
       await screenshot(page, `${ruleset}-fight`, 'playthrough');
     }
     if (!report.weapon) report.problems.push('never picked up a weapon');
