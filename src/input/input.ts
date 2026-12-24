@@ -1011,7 +1011,9 @@ class Input implements SkybreakInput {
     this.jitterAt = now;
     this.jitter += Math.abs(dx) + Math.abs(dy);
     if (this.jitter >= 4) this.activity('kbm');
-    if (locked) this.drag(clamp(dx, -MAX_MOUSE_STEP, MAX_MOUSE_STEP), clamp(dy, -MAX_MOUSE_STEP, MAX_MOUSE_STEP), MOUSE_RADIANS);
+    // Chromium can report the cursor's travel to the lock point before it announces
+    // the lock; only movement after `pointerlockchange` turns the camera.
+    if (locked && this.locked) this.drag(clamp(dx, -MAX_MOUSE_STEP, MAX_MOUSE_STEP), clamp(dy, -MAX_MOUSE_STEP, MAX_MOUSE_STEP), MOUSE_RADIANS);
   }
 
   private onWheel(e: WheelEvent): void {

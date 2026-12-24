@@ -803,6 +803,21 @@ describe('menus', () => {
     expect(rig.tick().firePressed).toBe(false);
   });
 
+  it('ignores cursor travel reported before the lock is announced', () => {
+    const rig = new Rig();
+    rig.input.exitPointerLock();
+    const before = { ...rig.input.look };
+    // Chromium marks the element as locked and moves before `pointerlockchange`.
+    rig.doc.pointerLockElement = rig.lockElement;
+    rig.move(-178, -175);
+    rig.tick();
+    expect(rig.input.look).toEqual(before);
+    rig.doc.dispatch('pointerlockchange');
+    rig.move(10, 0);
+    rig.tick();
+    expect(rig.input.look.yaw).toBeLessThan(before.yaw);
+  });
+
   it('cancels an edit instead of pausing when the pointer is freed in Edit', () => {
     const rig = new Rig();
     rig.to('edit');
