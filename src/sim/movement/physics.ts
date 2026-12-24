@@ -137,9 +137,19 @@ export function moveStep(world: World, actor: Actor, dx: number, dz: number, ste
     // Only something already overlapping us (a piece built around us) may shove that far.
     const teleport = far && !overlapping(world, pos.x, pos.z, pos.y + stepUp, head);
     if (teleport || terrainWall(world, pos, pushed.x, pushed.z, stepUp)) {
-      contact = length > 0 ? { x: -dx / length, z: -dz / length } : contact;
-      x = pos.x;
-      z = pos.z;
+      // Squeezed between an obstacle and a steep face: motion along the obstacle stays free.
+      const into = dx * pushed.nx + dz * pushed.nz;
+      const sx = pos.x + dx - pushed.nx * into;
+      const sz = pos.z + dz - pushed.nz * into;
+      if (!teleport && into < 0 && !terrainWall(world, pos, sx, sz, stepUp)) {
+        contact = { x: pushed.nx, z: pushed.nz };
+        x = sx;
+        z = sz;
+      } else {
+        contact = length > 0 ? { x: -dx / length, z: -dz / length } : contact;
+        x = pos.x;
+        z = pos.z;
+      }
     } else {
       x = pushed.x;
       z = pushed.z;

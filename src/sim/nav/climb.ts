@@ -38,8 +38,6 @@ export function takeoff(
   const possible = vault ? probe.vault(ax, ay, az, bx, by, bz) : probe.mantle(ax, ay, az, bx, by, bz, fromWater);
   if (!possible) return -1;
   const face = probe.faceAt;
-  // The planner sees the whole world, including what permanent routes ignore.
-  if (layer.permanent) return Math.max(0, face - TAKEOFFS[0]!);
 
   const length = Math.hypot(bx - ax, bz - az);
   const ux = (bx - ax) / length;
