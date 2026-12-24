@@ -154,6 +154,9 @@ export class OverlayView {
   private readonly footprints = new Map<string, P3[]>();
   private editKey = '';
   private editBlocked = false;
+  /** Outline of the shape the edit would leave behind. */
+  private readonly result = new Group();
+  private readonly resultLine = new LineBasicMaterial({ color: HOVER, transparent: true, opacity: 0.95, toneMapped: false, depthTest: false });
   private time = 0;
 
   constructor(private readonly map: MapData) {
@@ -176,13 +179,14 @@ export class OverlayView {
       o.renderOrder = 23;
       o.visible = false;
     }
-    this.group.add(this.ghost, this.cross, this.tiles.mesh, this.target.mesh, this.ground.mesh, this.guide.mesh, this.waypoint, this.pathLine, this.pathPoints);
+    this.group.add(this.result, this.ghost, this.cross, this.tiles.mesh, this.target.mesh, this.ground.mesh, this.guide.mesh, this.waypoint, this.pathLine, this.pathPoints);
   }
 
   setSim(sim: Sim | null): void {
     this.sim = sim;
     this.clearGhost();
     this.editKey = '';
+    this.clearResult();
     for (const m of [this.tiles, this.target, this.ground, this.guide]) {
       m.begin();
       m.end();
@@ -267,8 +271,11 @@ export class OverlayView {
       if (key !== this.editKey) {
         this.editKey = key;
         this.editBlocked = !!actor && this.sim!.build.checkEdit(actor, piece, edit.selection) !== null;
+        this.clearResult();
+        if (edit.selection !== piece.removed) this.showResult(piece, edit.selection);
       }
       const invalid = !edit.valid || this.editBlocked;
+      this.resultLine.color.copy(invalid ? RED : HOVER);
       for (let tile = 0; tile < tilesFor(piece.type); tile++) {
         const q = this.quadOf(piece, tile, piece.removed, camera);
         const c = centreOf(q);
@@ -287,8 +294,28 @@ export class OverlayView {
           for (let i = 0; i < 4; i++) tiles.band(inner[i]!, inner[(i + 1) % 4]!, c, 0.13, HOVER, 1);
         }
       }
-    } else this.editKey = '';
+    } else {
+      this.editKey = '';
+      this.clearResult();
+    }
     tiles.end();
+  }
+
+  private showResult(piece: Piece, removed: number): void {
+    for (const def of this.sim!.build.shapes(piece, removed, false)) {
+      const geometry = shapeGeometry(def);
+      const lines = new LineSegments(new EdgesGeometry(geometry, 30), this.resultLine);
+      geometry.dispose();
+      lines.position.set(def.x, def.y0, def.z);
+      lines.rotation.y = def.yaw ?? 0;
+      lines.renderOrder = 21;
+      this.result.add(lines);
+    }
+  }
+
+  private clearResult(): void {
+    for (const child of this.result.children) (child as LineSegments).geometry.dispose();
+    this.result.clear();
   }
 
   private updateTarget(id: number | null, editing: boolean, camera: Vector3): void {

@@ -362,6 +362,16 @@ describe('key hints', () => {
     expect(labels(inputOn('kbm'))).not.toContain('Choose piece');
   });
 
+  it('says which pad prompts need the button held', () => {
+    const settings = defaultSettings();
+    const edit = (input: InputSystem) => buildHints('build', input, settings).map(([, text]) => text).find((t) => t.startsWith('Edit'));
+    expect(edit(inputOn('gamepad'))).toBe('Edit (hold)');
+    expect(edit(inputOn('gamepad', { ...settings, controllerLayout: 'alternate' }))).toBe('Edit');
+    expect(edit(inputOn('kbm'))).toBe('Edit');
+    expect(inputOn('gamepad').needsHold('edit', 'combat')).toBe(true);
+    expect(inputOn('gamepad').needsHold('buildToggle', 'combat')).toBe(false);
+  });
+
   it('mentions release only for a device that confirms edits on release', () => {
     const settings = defaultSettings();
     const confirm = (device: 'kbm' | 'gamepad') => buildHints('edit', inputOn(device), settings)[1]![1];

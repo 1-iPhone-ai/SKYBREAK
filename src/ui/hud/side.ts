@@ -2,7 +2,7 @@
 import type { DrillStats, ModeHud } from '../../modes/types';
 import type { InputAction } from '../../input/types';
 import { h, icon, setClass, setText, show } from '../dom';
-import { glyphFor, type UiEnv } from '../env';
+import { glyphFor, holdFor, type UiEnv } from '../env';
 import { checkIcon, chevronLeft, chevronRight } from '../icons';
 import { formatTime } from '../logic';
 import { button, glyph } from '../widgets';
@@ -25,8 +25,9 @@ export class Objectives {
     if (!visible) return;
     const input = f.ctx.input;
     const touch = input.device() === 'touch';
-    const glyphs = (actions: InputAction[]) => (touch ? [] : actions.map((a) => glyphFor(input, a)).filter(Boolean));
-    const key = `${touch}|${mode.objectives.map((o, i) => `${o.id}:${o.done}:${i === mode.current}:${glyphs(o.actions).join(',')}`).join('|')}`;
+    const glyphs = (actions: InputAction[]) =>
+      touch ? [] : actions.map((a) => ({ key: glyphFor(input, a), held: holdFor(input, a) })).filter((g) => g.key);
+    const key = `${touch}|${mode.objectives.map((o, i) => `${o.id}:${o.done}:${i === mode.current}:${glyphs(o.actions).map((g) => `${g.key}${g.held}`).join(',')}`).join('|')}`;
     if (key === this.key) return;
     this.key = key;
     const done = mode.objectives.filter((o) => o.done).length;
@@ -45,7 +46,7 @@ export class Objectives {
           h('span', 'sb-objective-mark', o.done ? icon(checkIcon()) : String(i + 1)),
           h('span', 'sb-objective-text', o.text),
           !o.done && i === mode.current
-            ? h('span', 'sb-objective-keys', ...glyphs(o.actions).map((g) => glyph(g)))
+            ? h('span', 'sb-objective-keys', ...glyphs(o.actions).flatMap((g) => [g.held ? h('span', 'sb-hold', 'hold') : null, glyph(g.key)]))
             : null,
         );
         setClass(li, 'is-done', o.done);

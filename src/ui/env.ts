@@ -36,3 +36,9 @@ export function glyphFor(input: InputSystem, action: InputAction, context?: Bind
   const ctx = context ?? actionContext(action);
   return input.glyph(action, ctx) || input.glyph(action);
 }
+
+/** Whether the control `glyphFor` names has to be held for this action. */
+export function holdFor(input: InputSystem, action: InputAction, context?: BindingContext): boolean {
+  const ctx = context ?? actionContext(action);
+  return input.glyph(action, ctx) ? input.needsHold(action, ctx) : input.needsHold(action);
+}

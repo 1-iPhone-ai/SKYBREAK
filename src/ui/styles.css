@@ -2940,6 +2940,12 @@
   gap: 0.25em;
 }
 
+.sb-hold {
+  align-self: center;
+  font-size: 0.8em;
+  opacity: 0.8;
+}
+
 .sb-drill-row {
   display: flex;
   justify-content: space-between;

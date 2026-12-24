@@ -40,7 +40,7 @@ import {
 } from './validate';
 
 export { DOOR_PART, slotCenter, tileQuad, type PieceShape } from './geometry';
-export { doorColumn, isAllowedPattern, isDoorPattern, isFiringPort, isWindowPattern, TILE_GRID, tilesFor } from './patterns';
+export { doorColumn, isAllowedPattern, isDoorPattern, isFiringPort, isWindowPattern, patternName, TILE_GRID, tilesFor } from './patterns';
 export { BUILD_REASONS, EDIT_REASONS } from './validate';
 
 export interface Placement {

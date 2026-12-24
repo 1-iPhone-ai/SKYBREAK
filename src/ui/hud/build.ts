@@ -3,7 +3,7 @@
  * failures with a symbol and reason, edit instructions with a tile preview and
  * the health and owner of the targeted piece.
  */
-import { isAllowedPattern, TILE_GRID } from '../../sim/build/patterns';
+import { isAllowedPattern, patternName, TILE_GRID } from '../../sim/build/patterns';
 import { BUILD } from '../../sim/tuning';
 import type { Actor, PieceType } from '../../sim/types';
 import { h, icon, pulse, setClass, setHtml, setStyle, setText, show } from '../dom';
@@ -159,16 +159,11 @@ export class BuildHud {
     });
     const allowed = isAllowedPattern(piece.type, edit.selection);
     setClass(this.grid, 'is-invalid', !allowed);
-    const note =
-      piece.type === 'ramp'
-        ? edit.selection
-          ? 'Ramp direction reversed'
-          : 'Select to reverse the ramp'
-        : !allowed
-          ? 'Unsupported pattern'
-          : edit.selection
-            ? 'Shaded tiles will be removed'
-            : 'Full piece';
+    const note = !allowed
+      ? 'Unsupported pattern'
+      : piece.type === 'ramp' && !edit.selection && !piece.removed
+        ? 'Select to reverse the ramp'
+        : `Result: ${patternName(piece.type, edit.selection).toLowerCase()}`;
     setText(this.patternNote, note);
   }
 

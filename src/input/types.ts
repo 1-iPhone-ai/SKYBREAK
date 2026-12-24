@@ -92,6 +92,8 @@ export interface InputSystem {
   padKind(): PadKind | null;
   /** Short label for the current device's binding of an action, e.g. "E", "□", "RT". */
   glyph(action: InputAction, context?: BindingContext): string;
+  /** Whether that control only does this when held, not when tapped. */
+  needsHold(action: InputAction, context?: BindingContext): boolean;
   holdProgress(): { action: InputAction; progress: number } | null;
   requestPointerLock(): void;
   exitPointerLock(): void;

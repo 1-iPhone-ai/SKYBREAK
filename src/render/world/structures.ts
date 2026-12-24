@@ -1,6 +1,6 @@
 /**
  * Breakable map structures (discrete damage states and rubble), salvage node
- * scrap piles and the practice course's ruleset switches.
+ * scrap piles, and the practice course's ruleset switches and build area.
  */
 import {
   CanvasTexture,
@@ -45,10 +45,11 @@ export class StructureView {
   private readonly nodes: InstancedMesh | null = null;
   private readonly markers: InstancedMesh | null = null;
   private readonly switches = new Group();
+  private readonly area = new Group();
   private time = 0;
 
   constructor(private readonly map: MapData) {
-    this.group.add(this.pools.group, this.switches);
+    this.group.add(this.pools.group, this.switches, this.area);
     if (map.salvageNodes.length) {
       const material = surfaceMaterial();
       this.nodes = new InstancedMesh(scrapPile(), material, map.salvageNodes.length);
@@ -72,6 +73,7 @@ export class StructureView {
     this.dirty = true;
     this.flashes.clear();
     this.buildSwitches();
+    this.markBuildArea();
     this.update(0);
   }
 
@@ -185,9 +187,41 @@ export class StructureView {
     }
   }
 
+  /** Painted corners and a label on the deck, in Build practice only. */
+  private markBuildArea(): void {
+    for (const child of [...this.area.children]) {
+      this.area.remove(child);
+      if (child instanceof Mesh) {
+        child.geometry.dispose();
+        (child.material as MeshBasicMaterial).dispose();
+      } else if (child instanceof Sprite) {
+        child.material.map?.dispose();
+        child.material.dispose();
+      }
+    }
+    const sim = this.sim;
+    if (!sim || sim.options.mode !== 'practice' || sim.ruleset !== 'build') return;
+    const z = sim.map.practice.zones.buildArea;
+    // The zone starts a little under the deck it covers.
+    const y = z.minY + 0.11;
+    const arm = 0.9;
+    const half = 0.07;
+    const g = new GeoBuilder();
+    for (const [x, sx] of [[z.minX, 1], [z.maxX, -1]] as const) {
+      for (const [w, sz] of [[z.minZ, 1], [z.maxZ, -1]] as const) {
+        g.box(x + (sx * arm) / 2, y, w + sz * half, arm / 2, 0.008, half, { color: PALETTE.gold });
+        g.box(x + sx * half, y, w + (sz * arm) / 2, half, 0.008, arm / 2, { color: PALETTE.gold });
+      }
+    }
+    const label = textSprite('BUILD AREA', PALETTE.gold);
+    label.position.set((z.minX + z.maxX) / 2, y + 2.6, z.minZ);
+    this.area.add(new Mesh(g.build(), glowMaterial()), label);
+  }
+
   dispose(): void {
     this.sim = null;
     this.buildSwitches();
+    this.markBuildArea();
     this.pools.dispose();
     for (const mesh of [this.nodes, this.markers]) {
       if (!mesh) continue;

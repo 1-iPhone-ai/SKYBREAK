@@ -11,6 +11,7 @@ import { addScaled, clone, dot, lerp3, sub, v3, type Vec3 } from '../../shared/m
 import { cameraPose } from '../combat/aim';
 import type { Sim } from '../sim';
 import { INVENTORY, SALVAGE, TOWER } from '../tuning';
+import type { MapData } from '../../map/types';
 import type { Actor, DestructibleState, SalvageNodeState, TowerPhase, TowerState } from '../types';
 import type { Collider } from '../world/collider';
 import { Destruction } from './destruction';
@@ -88,26 +89,41 @@ export class Environment {
       this.towers.push(tower.state);
     }
     if (sim.ruleset !== 'build') return;
-    const size = SALVAGE.nodeSize;
     for (const n of sim.map.salvageNodes) {
-      const collider = sim.world.add(
-        {
-          shape: 'box',
-          x: n.x,
-          z: n.z,
-          y0: n.y,
-          y1: n.y + size.y,
-          hx: size.x / 2,
-          hz: size.z / 2,
-          yaw: n.yaw,
-          surface: 'metal',
-          visual: 'invisible',
-        },
-        { kind: 'node', id: n.id },
-      );
       this.nodes.set(n.id, { id: n.id, hits: 0, destroyed: false });
-      this.nodeColliders.set(n.id, collider.id);
+      this.nodeColliders.set(n.id, this.addNodeCollider(n));
     }
+  }
+
+  /** Practice only: every harvested pile is stacked up again. */
+  restoreNodes(): void {
+    for (const n of this.sim.map.salvageNodes) {
+      const state = this.nodes.get(n.id);
+      if (!state) continue;
+      if (state.destroyed) this.nodeColliders.set(n.id, this.addNodeCollider(n));
+      state.destroyed = false;
+      state.hits = 0;
+    }
+    this.version++;
+  }
+
+  private addNodeCollider(n: MapData['salvageNodes'][number]): number {
+    const size = SALVAGE.nodeSize;
+    return this.sim.world.add(
+      {
+        shape: 'box',
+        x: n.x,
+        z: n.z,
+        y0: n.y,
+        y1: n.y + size.y,
+        hx: size.x / 2,
+        hz: size.z / 2,
+        yaw: n.yaw,
+        surface: 'metal',
+        visual: 'invisible',
+      },
+      { kind: 'node', id: n.id },
+    ).id;
   }
 
   /** Bullet or melee damage against a tower, destructible or node collider. */

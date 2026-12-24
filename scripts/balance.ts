@@ -7,10 +7,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { normalize, sub, v3 } from '../src/shared/math';
 import { Rng } from '../src/shared/rng';
+import { createActor } from '../src/sim/actor';
 import { deflect, falloffAt, pelletDamage, roundDamage, spreadPattern, timeToEliminate, type TtkResult } from '../src/sim/combat/ballistics';
 import { chestPoint, rayActor } from '../src/sim/combat/hitbox';
 import { CONSUMABLES, HEALTH, INVENTORY, MELEE, MOVEMENT, RARITY, WEAPONS } from '../src/sim/tuning';
-import type { Actor, Rarity, Ruleset, WeaponId } from '../src/sim/types';
+import type { Rarity, Ruleset, WeaponId } from '../src/sim/types';
 
 const RANGES = [
   { label: 'close, 8 m', metres: 8 },
@@ -57,7 +58,10 @@ function ttkTable(ruleset: Ruleset): string {
 function averageHits(id: WeaponId, distance: number, spreadDeg: number): number {
   const w = WEAPONS[id];
   const rng = new Rng(`balance:${id}:${distance}:${spreadDeg}`);
-  const target = { pos: v3(0, 0, -(distance + 0.36)), height: MOVEMENT.standHeight } as Actor;
+  const target = createActor(0, { name: 'target', isBot: false, variant: 0 }, 'build');
+  target.pos = v3(0, 0, -(distance + 0.36));
+  target.move = 'ground';
+  target.grounded = true;
   const muzzle = v3(0, MOVEMENT.standView - 0.22, 0);
   const aim = normalize(sub(chestPoint(target), muzzle));
   const samples = 20000;

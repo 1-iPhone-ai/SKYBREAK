@@ -14,7 +14,7 @@ import { cameraPose } from '../src/sim/combat/aim';
 import { chestPoint } from '../src/sim/combat/hitbox';
 import type { GameEvent } from '../src/sim/events';
 import type { Sim } from '../src/sim/sim';
-import { BUILD, DRILL, PRACTICE, SIM_DT } from '../src/sim/tuning';
+import { BUILD, DRILL, PRACTICE, SALVAGE, SIM_DT } from '../src/sim/tuning';
 import { idleCommand, type Actor, type ActorCommand, type Piece, type Ruleset } from '../src/sim/types';
 
 // A stand-in for the bot controller: it does nothing unless a test asks it to fire.
@@ -458,6 +458,31 @@ describe('practice: around the course', () => {
     p.wait(0.1);
     expect(p.sim.build.pieces.size).toBe(0);
     expect(p.me.inventory.salvage).toBe(100);
+  });
+
+  it('stacks the scrap pile again when the deck drill is repeated', () => {
+    const p = practice('build');
+    const node = p.sim.map.salvageNodes.find((n) => p.sim.env.nodes.has(n.id))!;
+    const collider = () => [...p.sim.world.all()].filter((c) => c.owner.kind === 'node' && c.owner.id === node.id).length;
+    for (let i = 0; i < SALVAGE.nodeHits; i++) {
+      const c = [...p.sim.world.all()].find((c) => c.owner.kind === 'node' && c.owner.id === node.id)!;
+      p.sim.env.meleeHit(c, p.me);
+    }
+    expect(p.sim.env.nodes.get(node.id)!.destroyed).toBe(true);
+    expect(collider()).toBe(0);
+    p.mode.startSection!('deck');
+    expect(p.sim.env.nodes.get(node.id)).toMatchObject({ destroyed: false, hits: 0 });
+    expect(collider()).toBe(1);
+  });
+
+  it('restarts the course for a brace drill once the mast is down', () => {
+    const p = practice('zero');
+    const tower = p.sim.env.towers.find((t) => t.id === p.sim.map.towers[p.sim.map.practice.breakTower]!.id)!;
+    p.mode.startSection!('turbine');
+    expect(p.mode.takeRequest()).toBeNull();
+    tower.phase = 'fallen';
+    p.mode.startSection!('turbine');
+    expect(p.mode.takeRequest()).toEqual({ type: 'restart', newSeed: false, section: 'turbine' });
   });
 
   it('puts a downed player back on the start pad, armed again', () => {

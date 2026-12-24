@@ -38,7 +38,8 @@ export interface PracticeSection {
 }
 
 /** Things a mode asks the app to do (it cannot rebuild itself). */
-export type ModeRequest = { type: 'restart'; newSeed: boolean } | { type: 'switchRuleset'; ruleset: Ruleset };
+/** `section` names a practice section to jump to once the restart has happened. */
+export type ModeRequest = { type: 'restart'; newSeed: boolean; section?: string } | { type: 'switchRuleset'; ruleset: Ruleset };
 
 export interface ModeController {
   readonly kind: GameModeKind;

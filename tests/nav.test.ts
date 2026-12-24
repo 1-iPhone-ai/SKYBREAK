@@ -548,7 +548,8 @@ describe('determinism and cost', () => {
     expect(sim.world.count).toBeGreaterThan(2000);
     let t = performance.now();
     sim.nav.refresh();
-    expect(performance.now() - t).toBeLessThan(2000);
+    // About 0.8 s alone; the margin covers the other suites running beside it.
+    expect(performance.now() - t).toBeLessThan(5000);
 
     const rng = new Rng(3);
     const times: number[] = [];

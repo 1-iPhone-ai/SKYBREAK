@@ -106,6 +106,14 @@ class PracticeMode implements ModeController {
     const section = this.sections.find((s) => s.id === id);
     if (!section) return;
     const { sim } = this;
+    // A fallen mast cannot be stood back up, so a drill that needs one restarts the course.
+    const { breakTower, liftTower } = sim.map.practice;
+    const needs = section.objectives.includes('brace') ? breakTower : section.objectives.includes('lift') ? liftTower : null;
+    if (needs !== null && sim.env.towers.find((t) => t.id === sim.map.towers[needs]?.id)?.phase !== 'standing') {
+      this.request = { type: 'restart', newSeed: false, section: id };
+      return;
+    }
+    if (section.objectives.includes('harvest')) sim.env.restoreNodes();
     for (const piece of [...sim.build.pieces.values()]) if (piece.owner === LOCAL_ID) sim.build.damage(piece.id, piece.maxHp, null);
     const me = sim.actor(LOCAL_ID);
     const floor = sim.world.groundAt(section.x, section.z, section.below, 0.4).y;

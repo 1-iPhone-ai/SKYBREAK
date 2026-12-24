@@ -390,7 +390,7 @@ export function actionContext(action: InputAction): BindingContext {
 /** One hint: the control glyphs (empty ones are not drawn) and what they do. */
 export type Hint = [keys: string[], text: string];
 
-type Glyphs = Pick<InputSystem, 'glyph' | 'device'>;
+type Glyphs = Pick<InputSystem, 'glyph' | 'device' | 'needsHold'>;
 
 /** Hints beside the full map for the current device. */
 export function mapHints(device: ReturnType<InputSystem['device']>, glyph: (action: InputAction) => string): Hint[] {
@@ -425,7 +425,8 @@ export function buildHints(mode: 'build' | 'edit', input: Glyphs, settings: Pick
     [[key('rotate')], 'Rotate'],
     [[key('repair')], 'Repair'],
     [[key('dismantle')], 'Dismantle (hold)'],
-    [[key('edit')], 'Edit'],
+    // On a pad, Edit shares its button with Exit and is the held half.
+    [[key('edit')], input.needsHold('edit', mode) ? 'Edit (hold)' : 'Edit'],
     [[key('buildToggle')], 'Exit'],
   ];
   // Without a control per piece (the alternate pad layout), pieces are cycled.

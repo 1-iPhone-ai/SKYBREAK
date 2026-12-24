@@ -1188,14 +1188,24 @@ class Input implements SkybreakInput {
   // ---------------------------------------------------------------- bindings and settings
 
   glyph(action: InputAction, context?: BindingContext): string {
-    if (this.dev === 'touch' || (!this.construction && CONSTRUCTION_ACTIONS.has(action))) return '';
+    return this.shownRow(action, context)?.glyphs[0] ?? '';
+  }
+
+  /** Whether the control `glyph` names only does this when held, not when tapped. */
+  needsHold(action: InputAction, context?: BindingContext): boolean {
+    return this.shownRow(action, context)?.gesture === 'hold';
+  }
+
+  /** The binding behind the prompt for an action on the device in use. */
+  private shownRow(action: InputAction, context?: BindingContext): BindingRow | null {
+    if (this.dev === 'touch' || (!this.construction && CONSTRUCTION_ACTIONS.has(action))) return null;
     const device = this.prefs(this.dev);
     const style = this.rowStyle();
     for (const c of context ? [context] : BINDING_CONTEXTS) {
       const row = bindingRow(this.bindings[device], device, c, action, style);
-      if (row?.glyphs[0]) return row.glyphs[0];
+      if (row?.glyphs[0]) return row;
     }
-    return '';
+    return null;
   }
 
   holdProgress(): { action: InputAction; progress: number } | null {

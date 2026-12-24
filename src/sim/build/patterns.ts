@@ -64,3 +64,16 @@ export function isWindowPattern(removed: number): boolean {
 export function isFiringPort(removed: number): boolean {
   return FIRING_PORTS.includes(removed);
 }
+
+/** What a piece becomes once this selection is confirmed. */
+export function patternName(type: PieceType, removed: number): string {
+  if (!removed) return type === 'ramp' ? 'Ramp as built' : `Full ${type}`;
+  if (type === 'ramp') return 'Ramp reversed';
+  if (type === 'floor') return 'Floor opening';
+  if (type === 'roof') return 'Roof opening';
+  if (DOORS.includes(removed)) return 'Door';
+  if (PASSAGES.includes(removed)) return 'Passage';
+  if (FIRING_PORTS.includes(removed)) return 'Firing port';
+  if (WINDOWS.includes(removed)) return 'Wide window';
+  return removed === TRIMS[0] ? 'Half wall' : 'Low wall';
+}

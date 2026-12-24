@@ -336,8 +336,10 @@ export class App {
     if (steps === MAX_STEPS_PER_FRAME) this.accumulator = 0;
 
     const request = mode.takeRequest();
-    if (request?.type === 'restart') this.start(mode.kind, mode.ruleset, request.newSeed ? this.nextSeed() : mode.seed);
-    else if (request?.type === 'switchRuleset') this.start(mode.kind, request.ruleset, mode.seed);
+    if (request?.type === 'restart') {
+      this.start(mode.kind, mode.ruleset, request.newSeed ? this.nextSeed() : mode.seed);
+      if (request.section) this.mode?.startSection?.(request.section);
+    } else if (request?.type === 'switchRuleset') this.start(mode.kind, request.ruleset, mode.seed);
     else {
       this.checkOutcome();
       this.followSurvivor();
