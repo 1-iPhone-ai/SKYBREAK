@@ -154,6 +154,7 @@ export class OverlayView {
   private readonly footprints = new Map<string, P3[]>();
   private editKey = '';
   private editBlocked = false;
+  private readonly standIn = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(9), 3));
   /** Outline of the shape the edit would leave behind. */
   private readonly result = new Group();
   private readonly resultLine = new LineBasicMaterial({ color: HOVER, transparent: true, opacity: 0.95, toneMapped: false, depthTest: false });
@@ -179,7 +180,14 @@ export class OverlayView {
       o.renderOrder = 23;
       o.visible = false;
     }
-    this.group.add(this.result, this.ghost, this.cross, this.tiles.mesh, this.target.mesh, this.ground.mesh, this.guide.mesh, this.waypoint, this.pathLine, this.pathPoints);
+    // The build preview, edit outline and brace symbols only appear on demand. The symbols
+    // are made now, and hidden stand-ins carry the other materials, so that all are compiled
+    // with the rest of the match.
+    const standIns = new Group();
+    standIns.visible = false;
+    standIns.add(new Mesh(this.standIn, this.ghostFill), new LineSegments(this.standIn, this.ghostLine), new LineSegments(this.standIn, this.resultLine));
+    this.group.add(this.result, this.ghost, this.cross, this.tiles.mesh, this.target.mesh, this.ground.mesh, this.guide.mesh, this.waypoint, this.pathLine, this.pathPoints, standIns);
+    for (const tower of map.towers) for (const brace of tower.braces) this.symbolSprite(brace.symbol);
   }
 
   setSim(sim: Sim | null): void {
@@ -489,6 +497,12 @@ export class OverlayView {
   }
 
   private symbol(symbol: BraceSymbol, at: Vec3, base: number): void {
+    const sprite = this.symbolSprite(symbol);
+    sprite.visible = true;
+    sprite.position.set(at.x, base + 4, at.z);
+  }
+
+  private symbolSprite(symbol: BraceSymbol): Sprite {
     let sprite = this.symbols.get(symbol);
     if (!sprite) {
       const c = document.createElement('canvas');
@@ -509,11 +523,11 @@ export class OverlayView {
       sprite = new Sprite(new SpriteMaterial({ map: texture, depthTest: false, transparent: true, fog: false, toneMapped: false }));
       sprite.scale.set(3, 3, 1);
       sprite.renderOrder = 21;
+      sprite.visible = false;
       this.symbols.set(symbol, sprite);
       this.group.add(sprite);
     }
-    sprite.visible = true;
-    sprite.position.set(at.x, base + 4, at.z);
+    return sprite;
   }
 
   // ------------------------------------------------------------- waypoint, path
@@ -552,6 +566,7 @@ export class OverlayView {
 
   dispose(): void {
     this.clearGhost();
+    this.clearResult();
     this.ghostFill.dispose();
     this.ghostLine.dispose();
     (this.cross.material as SpriteMaterial).map?.dispose();
@@ -561,6 +576,8 @@ export class OverlayView {
     this.beamMaterial.dispose();
     this.diamond.geometry.dispose();
     (this.diamond.material as MeshBasicMaterial).dispose();
+    this.standIn.dispose();
+    this.resultLine.dispose();
     this.pathGeometry.dispose();
     (this.pathLine.material as LineBasicMaterial).dispose();
     (this.pathPoints.material as PointsMaterial).dispose();

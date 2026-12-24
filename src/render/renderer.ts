@@ -212,9 +212,15 @@ class Renderer implements GameRenderer {
     const map = sim?.map ?? this.homeMap;
     if (map && this.world?.map !== map) this.show(map);
     else this.attachSim();
-    // Compile what a match can show while the loading screen is still up, not at the
-    // first tracer or storm wall.
-    if (sim && !this.lost) this.gl.compile(this.scene, this.rig.camera);
+    this.precompile();
+  }
+
+  /**
+   * Compiles what a match can show now, behind the loading screen or a menu, rather
+   * than at the first tracer or storm wall.
+   */
+  private precompile(): void {
+    if (this.sim && !this.lost) this.gl.compile(this.scene, this.rig.camera);
   }
 
   private destroyWorld(): void {
@@ -247,6 +253,7 @@ class Renderer implements GameRenderer {
     this.destroyWorld();
     this.world = this.build(map);
     this.attachSim();
+    this.precompile();
   }
 
   // ---------------------------------------------------------------- frames
@@ -262,6 +269,7 @@ class Renderer implements GameRenderer {
       this.restored = false;
       const map = this.sim?.map ?? this.homeMap;
       if (map) this.show(map);
+      this.precompile();
     }
     const w = this.world;
     if (!w) return;
