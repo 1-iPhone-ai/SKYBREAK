@@ -179,7 +179,8 @@ export class StaticWorld {
           break;
         }
         case 'boat':
-          floating.with(at, () => addBoat(floating, d, phase));
+          // Solid, so it does not bob: a deck underfoot has to stay where its collision is.
+          b.with(at, () => addBoat(b, d));
           break;
         case 'crane':
           b.with(at, () => addCrane(b, d.scale));
@@ -300,7 +301,7 @@ export class StaticWorld {
   }
 }
 
-/** Buoys and boats bob on the swell; the tint channel carries the phase. */
+/** Buoys bob on the swell; the tint channel carries the phase. */
 function floatingMaterial(): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
@@ -314,12 +315,11 @@ function floatingMaterial(): MeshLambertMaterial {
 }
 
 /** A small wooden fishing skiff; bow toward local -Z. */
-function addBoat(b: GeoBuilder, d: DecorDef, phase: number): void {
+function addBoat(b: GeoBuilder, d: DecorDef): void {
   const s = d.scale;
-  const tint = phase % 6.28;
-  const hull = { color: PALETTE.white, tint };
-  const stripe = { color: PALETTE.coral, tint };
-  const deck = { color: PALETTE.deck, tint };
+  const hull = { color: PALETTE.white };
+  const stripe = { color: PALETTE.coral };
+  const deck = { color: PALETTE.deck };
   const L = 2.6 * s;
   const W = 0.95 * s;
   const outline: [number, number][] = [
@@ -343,11 +343,11 @@ function addBoat(b: GeoBuilder, d: DecorDef, phase: number): void {
     b.quad(mid[i]!, top[i]!, top[j]!, mid[j]!, stripe);
     b.tri(0, 0.42 * s, 0, top[j]![0], 0.44 * s, top[j]![2], top[i]![0], 0.44 * s, top[i]![2], deck);
   }
-  b.box(0, 0.75 * s, L * 0.35, W * 0.45, 0.3 * s, L * 0.18, { color: PALETTE.white, tint });
-  b.box(0, 1.1 * s, L * 0.35, W * 0.55, 0.06 * s, L * 0.23, { color: PALETTE.copper, tint });
-  b.box(0, 1.6 * s, -L * 0.15, 0.04, 1.2 * s, 0.04, { color: PALETTE.woodDark, tint });
-  b.tri(0, 2.75 * s, -L * 0.15, 0, 1.0 * s, -L * 0.15, 0, 1.15 * s, L * 0.15, { color: FABRIC[1]!, tint });
-  b.tri(0, 2.75 * s, -L * 0.15, 0, 1.15 * s, L * 0.15, 0, 1.0 * s, -L * 0.15, { color: FABRIC[1]!, tint });
+  b.box(0, 0.75 * s, L * 0.35, W * 0.45, 0.3 * s, L * 0.18, { color: PALETTE.white });
+  b.box(0, 1.1 * s, L * 0.35, W * 0.55, 0.06 * s, L * 0.23, { color: PALETTE.copper });
+  b.box(0, 1.6 * s, -L * 0.15, 0.04, 1.2 * s, 0.04, { color: PALETTE.woodDark });
+  b.tri(0, 2.75 * s, -L * 0.15, 0, 1.0 * s, -L * 0.15, 0, 1.15 * s, L * 0.15, { color: FABRIC[1]! });
+  b.tri(0, 2.75 * s, -L * 0.15, 0, 1.15 * s, L * 0.15, 0, 1.0 * s, -L * 0.15, { color: FABRIC[1]! });
 }
 
 /** A copper harbour crane; jib toward local -Z. */

@@ -62,7 +62,7 @@ function courseGeometry(b: MapBuilder): void {
 
   // Turbine housing to shoulder-peek around, facing the mast's braces.
   b.add(box(-30.9, -29.1, PLATEAU, PLATEAU + PRACTICE_COURSE.turbineHeight, -8.4, -5.6, MAT.turbine, { climbable: false }));
-  b.decorate('flag', -82.5, PAD_Y, -17, DOWNWIND_YAW, 1.2);
+  b.decorate('flag', -84, PAD_Y, -17, DOWNWIND_YAW, 1.2);
   b.decorate('lamp', -72.5, PAD_Y, -1, 0, 1);
   b.decorate('lamp', -36.3, DECK_Y, -15.6, 0, 1);
 }

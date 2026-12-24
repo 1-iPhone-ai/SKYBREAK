@@ -291,11 +291,18 @@ function skiff(b: MapBuilder, x: number, z: number, yaw: number, s: number): voi
   b.decorate('boat', x, 0, z, yaw, s);
   const length = 2.6 * s;
   const beam = 0.95 * s;
-  // Offsets are along the boat's own length, bow toward local -z.
-  const part = (along: number, hx: number, hz: number, y0: number, y1: number) =>
-    b.add(block(x + Math.sin(yaw) * along, z + Math.cos(yaw) * along, hx, hz, y0, y1, yaw, MAT.hull));
-  part(length * 0.075, beam * 0.85, length * 0.775, -0.3 * s, 0.48 * s);
-  part(length * 0.35, beam * 0.5, length * 0.2, 0.48 * s, 1.16 * s);
+  const deck = 0.44 * s;
+  // `from` and `to` run along the boat in half-lengths, bow toward local -z.
+  const part = (from: number, to: number, half: number, y0: number, y1: number) => {
+    const along = ((from + to) / 2) * length;
+    b.add(block(x + Math.sin(yaw) * along, z + Math.cos(yaw) * along, half * beam, ((to - from) / 2) * length, y0, y1, yaw, MAT.hull));
+  };
+  // The hull narrows to the bow in two steps.
+  part(-0.5, 0.85, 0.85, -0.3 * s, deck);
+  part(-0.74, -0.5, 0.55, -0.3 * s, deck);
+  part(-0.92, -0.74, 0.25, -0.3 * s, deck);
+  // The cabin.
+  part(0.15, 0.55, 0.5, deck, 1.16 * s);
 }
 
 export function buildQuay(b: MapBuilder): void {

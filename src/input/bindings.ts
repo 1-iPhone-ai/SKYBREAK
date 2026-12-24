@@ -480,8 +480,21 @@ const RESERVED: Readonly<Record<BindDevice, ReadonlyMap<string, string>>> = {
   ]),
 };
 
-/** Why a control can never be bound, or null when it can. */
-export const reservedReason = (device: BindDevice, code: string): string | null => RESERVED[device].get(code) ?? null;
+/**
+ * Menus, the map and the inventory take the mouse's own clicks and keep the
+ * wheel for scrolling, so a binding there on either would act twice or never.
+ */
+function pointerOwned(key: string, code: string): boolean {
+  const [context, action] = splitKey(key);
+  if (context !== 'menu' && context !== 'inventory') return false;
+  if (code === 'Mouse0' || code === 'Mouse2') return true;
+  // Spectating looks around as play does, so the wheel reaches its actions.
+  return (code === 'WheelUp' || code === 'WheelDown') && !action.startsWith('spectate') && action !== 'restart';
+}
+
+/** Why a control can never be bound (to this key, if one is given), or null when it can. */
+export const reservedReason = (device: BindDevice, code: string, key?: string): string | null =>
+  device === 'kbm' && key && pointerOwned(key, code) ? 'the mouse pointer' : (RESERVED[device].get(code) ?? null);
 
 function padTable(layout: ControllerLayout): BindingTable<number> {
   return layout === 'alternate' ? ALTERNATE_PAD_BINDINGS : DEFAULT_PAD_BINDINGS;
@@ -503,8 +516,9 @@ function storedChoices(settings: Settings, device: BindDevice): Map<string, stri
   for (const key of ALL_KEYS) {
     const raw = isRemappable(device, key) ? overrides[key] : undefined;
     if (!raw) continue;
-    const codes = [...new Set(raw.map(String))].filter((c) => !reservedReason(device, c));
-    if (codes.length || !REQUIRED.has(key)) out.set(key, codes);
+    const codes = [...new Set(raw.map(String))].filter((c) => !reservedReason(device, c, key));
+    // A choice of nothing but refused controls is no choice: the default stands.
+    if (codes.length || (!raw.length && !REQUIRED.has(key))) out.set(key, codes);
   }
   return out;
 }
@@ -649,7 +663,7 @@ export interface RemapResult {
 export function remapBinding(settings: Settings, device: BindDevice, context: BindingContext, action: InputAction, code: string, append = false): RemapResult {
   const key = bindingKey(context, action);
   if (!isRemappable(device, key)) return { ok: false, conflict: keyLabel(key) };
-  const reserved = reservedReason(device, code);
+  const reserved = reservedReason(device, code, key);
   if (reserved) return { ok: false, conflict: reserved };
   const bindings = effectiveBindings(settings, device);
   const current = bindings.get(key) ?? [];

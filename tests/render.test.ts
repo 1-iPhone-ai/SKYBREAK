@@ -289,6 +289,15 @@ describe('what is drawn matches what is solid in the open', () => {
       expect(hit?.collider?.def.visual).toBe('invisible');
       expect(hit?.t).toBeGreaterThan(4);
       expect(hit?.t).toBeLessThan(6);
+      // The bow is solid where it is drawn, and nothing blocks beyond its tip.
+      const half = 2.6 * boat.scale;
+      const across = (along: number) => {
+        const x = boat.x + Math.sin(boat.yaw) * along + side.x * 6;
+        const z = boat.z + Math.cos(boat.yaw) * along + side.z * 6;
+        return sim.world.raycast(v3(x, boat.y + 0.3, z), v3(-side.x, 0, -side.z), 12, 'shots');
+      };
+      expect(across(-0.8 * half)?.collider?.def.visual).toBe('invisible');
+      expect(across(-1.02 * half)).toBeNull();
     }
   });
 });

@@ -996,7 +996,7 @@ describe('building', () => {
 // ---------------------------------------------------------------- bindings
 
 describe('bindings', () => {
-  const codes = (rig: Rig, device: 'kbm' | 'gamepad', action: string, context: 'combat' | 'build' = 'combat') =>
+  const codes = (rig: Rig, device: 'kbm' | 'gamepad', action: string, context: 'combat' | 'build' | 'menu' = 'combat') =>
     rig.input.listBindings(device, context).find((r) => r.action === action)!.codes;
 
   it('default tables have no conflicts on either device or layout', () => {
@@ -1170,6 +1170,18 @@ describe('bindings', () => {
     expect(asked()).toBe(true);
     rig.to('menu');
     expect(asked()).toBe(false);
+  });
+
+  it('keeps the mouse buttons and wheel off map and inventory bindings', () => {
+    const rig = new Rig();
+    for (const code of ['Mouse0', 'Mouse2', 'WheelUp']) {
+      expect(rig.input.bind('kbm', 'menu', 'waypoint', code).ok).toBe(false);
+      expect(rig.input.bind('kbm', 'inventory', 'dropItem', code).ok).toBe(false);
+    }
+    // A saved file that says otherwise is not honoured, and spectating may use the wheel.
+    const saved = new Rig({ ...defaultSettings(), keyBindings: { 'menu.waypoint': ['Mouse0'] } });
+    expect(codes(saved, 'kbm', 'waypoint', 'menu')).toEqual(['Mouse1']);
+    expect(rig.input.bind('kbm', 'menu', 'spectateNext', 'WheelDown').ok).toBe(true);
   });
 
   it('lists no inventory control that the inventory ignores', () => {
