@@ -393,6 +393,8 @@ function zeroSteps(d, shot, brace) {
       name: 'glide to the fallen span',
       objectives: ['glide'],
       async run() {
+        // Line up while still in the lift, so a slow first turn cannot carry the glide away.
+        await d.faceTowards(landing);
         await d.jump();
         await until(d.page, (s) => s.me.move === 'glide', { label: 'wingsuit', timeout: 5000 });
         let steering = 0;
@@ -401,13 +403,15 @@ function zeroSteps(d, shot, brace) {
           const s = await d.state();
           if (!['glide', 'air'].includes(s.me.move)) break;
           if (arg('trace', '')) console.log('glide', s.time.toFixed(2), s.me.pos.x.toFixed(1), s.me.pos.y.toFixed(1), s.me.pos.z.toFixed(1), 'yaw', s.look.yaw.toFixed(2), s.me.move);
-          const yaw = Math.atan2(-(landing.x - s.me.pos.x), -(landing.z - s.me.pos.z));
-          const error = Math.atan2(Math.sin(yaw - s.look.yaw), Math.cos(yaw - s.look.yaw));
           const near = dist(s.me.pos, landing);
+          // Braking drops a metre in two and gliding one in three; higher than that, weave it off.
+          const reach = near / Math.max(1, s.me.pos.y - landing.y);
+          const weave = reach < 2.2 && near > 15 ? (Math.floor(s.time / 0.9) % 2 ? 0.9 : -0.9) : 0;
+          const yaw = Math.atan2(-(landing.x - s.me.pos.x), -(landing.z - s.me.pos.z)) + weave;
+          const error = Math.atan2(Math.sin(yaw - s.look.yaw), Math.cos(yaw - s.look.yaw));
           // Close in or past it, hold the heading: turning back only circles.
           await d.bank(near < 7 || (near < 20 && Math.abs(error) > Math.PI / 2) ? 0 : error);
-          // Braking drops about a metre in two, gliding one in three.
-          const want = near / Math.max(1, s.me.pos.y - landing.y) > 2.4 ? 1 : -1;
+          const want = reach > 2.5 ? 1 : -1;
           if (want !== steering) await d.steer((steering = want));
         }
         await d.bank(0);
