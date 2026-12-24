@@ -166,8 +166,11 @@ void main() {
   float alpha = 0.8 * (1.0 - smoothstep(crown - 30.0, crown, y));
   float ground = groundHeight(vWorld.xz);
   float above = y - ground;
-  // Lightning flickers inside the cloud now and then.
-  float flash = step(0.982, stHash(vec3(floor(uTime * 7.0), floor(atan(vWorld.z, vWorld.x) * uRadius / 60.0), 1.0)));
+  // Lightning flickers inside the cloud now and then, about 60 m at a time, fading out to
+  // the sides so that it never shows an edge.
+  float cells = max(1.0, floor(uRadius * PI2 / 60.0));
+  float cell = (atan(vWorld.z, vWorld.x) / PI2 + 0.5) * cells;
+  float flash = step(0.982, stHash(vec3(floor(uTime * 7.0), floor(cell), 1.0))) * sin(fract(cell) * PI);
   col += uEdge * flash * smoothstep(0.55, 0.75, swirl) * 0.7;
   // The bright boundary: a hard line at ground level, a glow above it and rising ripples.
   float line = 1.0 - smoothstep(0.25, 0.9 + uRadius * 0.002, abs(above - 0.5));
