@@ -46,6 +46,7 @@ try {
       }
       const s = await until(page, (s) => ['ground', 'swim', 'slide'].includes(s.me.move) || !s.me.alive, { timeout: 240_000, every: 500, label: 'landing' });
       await screenshot(page, `solo-${ruleset}-landed`);
+      if (!s.me.alive) throw new Error('eliminated before landing');
       return `landed at y=${s.me.pos.y.toFixed(1)}, health ${s.me.health}, ${s.alive} alive`;
     });
 

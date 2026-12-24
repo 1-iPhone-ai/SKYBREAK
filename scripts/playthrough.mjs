@@ -233,6 +233,7 @@ for (const ruleset of rulesets) {
     await until(page, (s) => s.state === 'playing' && s.ruleset === ruleset, { label: 'match' });
     report.listeners.push(await listeners(page));
     await drop(page, d, match);
+    if (!(await d.state()).me.alive) report.problems.push('eliminated before landing');
     await screenshot(page, `${ruleset}-landed`, 'playthrough');
     // Bots take weapons too: head for whichever is nearest right now.
     const tried = [];
@@ -254,6 +255,11 @@ for (const ruleset of rulesets) {
       if (report.mastFelled) await screenshot(page, `${ruleset}-mast`, 'playthrough');
       report.damageDealt = Math.round(await fight(page, d, match.sim, 60));
       await screenshot(page, `${ruleset}-fight`, 'playthrough');
+    }
+    if (!report.weapon) report.problems.push('never picked up a weapon');
+    else {
+      if (!report.mastFelled) report.problems.push('the mast was not brought down');
+      if (!report.damageDealt) report.problems.push('no damage was dealt');
     }
     report.end = await finishOrSpectate(page, d, match.sim);
     if (report.end === 'still alive') report.problems.push('the match never reached spectating or a result');
