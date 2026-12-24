@@ -115,6 +115,7 @@ export class Sim {
     a.pitch = 0;
     a.move = 'ground';
     a.grounded = true;
+    a.autoDeploy = false;
   }
 
   emit(e: GameEvent): void {

@@ -65,6 +65,8 @@ export type GameEvent =
   | { type: 'towerWarning'; pos: Vec3; tower: number; direction: 0 | 1; by: number | null }
   | { type: 'towerFallen'; pos: Vec3; tower: number; direction: 0 | 1 }
   | { type: 'stormPhase'; stage: 'warn' | 'close' | 'final' | 'closed'; cycle: number }
-  | { type: 'matchEnd'; winner: number | null; draw: boolean };
+  | { type: 'matchEnd'; winner: number | null; draw: boolean }
+  /** Practice only: an actor used a ruleset switch (`map.practice.switches[index]`). */
+  | { type: 'switch'; actor: number; index: number; pos: Vec3 };
 
 export type GameEventType = GameEvent['type'];

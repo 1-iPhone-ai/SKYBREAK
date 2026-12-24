@@ -96,6 +96,44 @@ export const MOVEMENT = {
   /** Seconds after leaving an updraft during which the wingsuit can still open. */
   updraftDeployWindow: 2.5,
   updraftLiftSpeed: 11,
+  updraftAccel: 35,
+  updraftAirAccel: 18,
+  /** Outside a lift, a jump press this close to the ground is buffered instead of deploying. */
+  updraftMinDeployAgl: 1.5,
+
+  /** Stick deflection below this is ignored. */
+  moveDeadzone: 0.05,
+  /** Ledge height an airborne capsule can still slip onto. */
+  airStepHeight: 0.15,
+  /** Downhill speed on terrain or ramps steeper than maxWalkSlopeDeg. */
+  steepSlideSpeed: 7,
+  jumpMinHeadroom: 0.1,
+  /** Impact speed (downward m/s) above which a landing is reported. */
+  landEventSpeed: 3.5,
+  /** Share of horizontal speed kept after a damaging landing. */
+  hardLandingSpeedScale: 0.5,
+  /** A vault lands on ground at most this far below the take-off, otherwise it ends airborne. */
+  vaultMaxDrop: 1.0,
+  /** Forward speed kept after a vault. */
+  vaultExitSpeed: 4.0,
+  /** An airborne actor catches a ledge only once it rises no faster than this. */
+  ledgeCatchMaxRise: 4.5,
+  freefallAccel: 22,
+  /** Look-down angle (radians) for a full dive. */
+  divePitch: 1.1,
+  glideSinkAccel: 30,
+  /** Speed share while holding back in the wingsuit. */
+  glideBrakeScale: 0.7,
+  swimAccel: 14,
+  swimRiseSpeed: 3,
+  /** A falling actor enters deep water once its feet are this far under the surface. */
+  splashDepth: 0.45,
+  swimStrokeInterval: 0.9,
+  footstepMinSpeed: 0.6,
+  strideWalk: 1.5,
+  strideRun: 2.2,
+  strideSprint: 2.6,
+  strideCrouch: 1.2,
 } as const;
 
 export const HEALTH = {
@@ -182,7 +220,7 @@ export const WEAPONS: Record<WeaponId, WeaponTuning> = {
     damage: 11,
     pellets: 9,
     headshot: 1.35,
-    fireInterval: 0.95,
+    fireInterval: 0.65,
     magazine: 6,
     reload: 2.6,
     equip: 0.45,
@@ -287,6 +325,41 @@ export const BUILD = {
   floorThickness: 0.24,
   rampThickness: 0.3,
   roofRise: 1.7,
+
+  // Targeting and grid snapping.
+  /** Distance ahead of the feet that picks the targeted cell or edge. */
+  frontDistance: 2.2,
+  /** Looking this far down/up (radians) targets your own cell for floors/roofs. */
+  steepPitch: 0.9,
+  /** Look pitch below this does not bias the snapping height. */
+  pitchDeadzone: 0.35,
+  /** Metres of height bias per radian of pitch beyond the dead zone. */
+  pitchBias: 6,
+  /** How strongly snapping prefers joining a neighbouring piece over bare ground (m). */
+  snapBonus: 1.75,
+  /** Piece base heights are snapped to this step (m). */
+  heightStep: 0.25,
+  /** Two pieces of one kind in one slot closer than this in height conflict. */
+  slotSpacing: 2,
+
+  // Support and validity.
+  /** Neighbouring pieces whose height ranges come this close are connected. */
+  joinTolerance: 0.35,
+  /** Ground this far below a base point still anchors it... */
+  anchorBelow: 0.35,
+  /** ...as does ground this far above it (slightly buried is fine). */
+  anchorAbove: 1.5,
+  /** Reject when more than this share of a piece is under the terrain. */
+  buriedLimit: 0.5,
+  /** Reject when more than this share of a piece is inside solid static geometry. */
+  overlapLimit: 0.35,
+  /** Pieces may rise this far above a player's feet inside their capsule (they step up). */
+  footTolerance: 0.4,
+  /** An open edit is abandoned when the piece is this much beyond edit reach. */
+  editSlack: 1,
+  /** Height of a doorway opening. */
+  doorHeight: 2,
+  doorThickness: 0.12,
 } as const;
 
 /** Salvage yield per melee hit on a marked salvage node, and node hit points. */
@@ -294,6 +367,8 @@ export const SALVAGE = {
   nodeHits: 6,
   perHit: 15,
   eliminationBonus: 40,
+  /** Collision box of a salvage node (width x, height y, depth z). */
+  nodeSize: { x: 1.6, y: 1.1, z: 1.2 },
 } as const;
 
 export const TOWER = {
@@ -302,6 +377,31 @@ export const TOWER = {
   fallTime: 1.6,
   riderGrace: 5,
   updraftRadius: 2.3,
+  /** Players cannot build within this radius of a tower hinge. */
+  protectedRadius: 6,
+  /** Airborne actors within this horizontal distance of a falling tower get rider grace. */
+  riderRadius: 10,
+  /** How far the mast creaks over during the warning, before it drops (radians). */
+  leanAngle: 0.07,
+  /** Maximum distance at which aiming at a brace previews the collapse. */
+  previewRange: 200,
+} as const;
+
+/** Map walls, roofs and supports that players can break. */
+export const DESTRUCTIBLE = {
+  /** Delay before a structure that lost its support comes down. */
+  collapseDelay: 0.5,
+  /** Health fractions at which the visible damage state advances. */
+  damageStages: [2 / 3, 1 / 3],
+} as const;
+
+/** Hit points of the island's breakable structures, by destructible kind. */
+export const STRUCTURE_HP = {
+  wall: 300,
+  panel: 160,
+  roof: 220,
+  support: 200,
+  crate: 90,
 } as const;
 
 /** Storm schedule: an initial looting window, then warn+close cycles, then the final squeeze. */
@@ -318,6 +418,18 @@ export const STORM = {
   /** After the zone closes completely, damage grows by this much each second. */
   overtimeRampPerSecond: 1.2,
   initialRadius: 310,
+  /** Seconds between damage ticks outside the safe zone (each deals dps * interval). */
+  damageInterval: 0.5,
+  /** Share of run speed assumed when checking that a zone transition can be walked in time. */
+  routeSpeedFactor: 0.85,
+  /** Share of sampled positions that must reach the next circle in time for a transition to pass. */
+  feasibleShare: 0.95,
+  /** Ground must stand at least this far above the water to count as dry land. */
+  dryMargin: 0.3,
+  /** The final circle's centre keeps this far from buildings when possible. */
+  finalClearance: 8,
+  /** Preferred share of dry walkable ground inside each closing circle. */
+  zoneDryShare: 0.55,
 } as const;
 
 export const FLIGHT = {
@@ -326,6 +438,14 @@ export const FLIGHT = {
   /** Exit is allowed once the ship is over the island. */
   exitOpenDistance: 30,
   length: 640,
+  /** The seeded flight line passes at most this far from the island centre. */
+  maxCentreOffset: 80,
+  /** Riders leave this far below the ship... */
+  exitDrop: 3,
+  /** ...spread within this radius so people jumping together do not overlap... */
+  exitSpread: 4,
+  /** ...keeping this share of the ship's horizontal speed. */
+  exitMomentum: 0.5,
 } as const;
 
 /** Event ranges bots hear and the player's directional indicators use (metres). */
@@ -361,4 +481,62 @@ export const CAMERA = {
   fov: 75,
   minDistance: 0.35,
   adsTime: 0.14,
+} as const;
+
+/** Weapon handling shared by every gun (per-weapon values live in WEAPONS). */
+export const COMBAT = {
+  /** Seconds before a selected heal or armor cell can be used. */
+  consumableEquip: 0.2,
+  /** While an automatic keeps firing, recoil and bloom recover this much slower. */
+  sustainedRecoveryScale: 0.25,
+  /** An automatic counts as still firing for this long past its fire interval. */
+  sustainedGrace: 0.05,
+  maxRecoilPitchDeg: 4.5,
+  maxRecoilYawDeg: 2,
+  /** Recoil recovery rate (deg/s) once the gun has been put away. */
+  unarmedRecoverDeg: 8,
+  /** Movement spread is moveSpreadDeg x (speed / run speed), up to this factor. */
+  maxMoveSpreadFactor: 1.4,
+  /** Movement spread factor while airborne. */
+  airSpreadFactor: 1.6,
+} as const;
+
+/** World loot: what spawns where, and in what quantities. Weights are relative. */
+export const LOOT = {
+  weaponWeights: { carbine: 45, scattergun: 33, longrifle: 22 } as Record<WeaponId, number>,
+  /** Chance weights for [Standard, Tuned, Prime]. */
+  rarityWeights: [70, 23, 7],
+  cacheRarityWeights: [40, 40, 20],
+  /** Contents of an 'any' spot (salvage only under the build ruleset). */
+  anyWeights: { weapon: 30, ammo: 26, heal: 20, armor: 18, salvage: 6 },
+  /** Inclusive [min, max] per spawned pickup. */
+  mendCount: [1, 2],
+  cellCount: [1, 2],
+  salvageCount: [20, 40],
+  /** Items in an opened cache: always a weapon and its ammo, then extras. */
+  cacheItems: [2, 4],
+  /** Radius of the ring an eliminated player's items spill into. */
+  spillRadius: 0.9,
+} as const;
+
+/** Navigation grid shared by bots and storm-zone validation. */
+export const NAV = {
+  cellSize: 2,
+  /** Floors tracked per cell: ground, decks, roofs, stacked builds (at most 15). */
+  maxLevels: 8,
+  /** Surfaces narrower than twice this are never stood on (walls, rails). */
+  minSurfaceHalf: 0.2,
+  /** Largest one-way descent a route may take. */
+  maxDrop: 7,
+  /** Route penalties in metres of running: for any drop, and per point of fall damage. */
+  dropCost: 0.5,
+  fallDamageCost: 0.8,
+  /** Highest bank or deck above the water that can be climbed from a swim. */
+  bankClimbMax: 2,
+  /** Furthest a vault may land below its take-off. */
+  vaultMaxFall: 1.5,
+  /** Default search budget in expanded nodes. */
+  maxNodes: 60000,
+  /** Longest straight segment route smoothing will merge. */
+  maxShortcut: 120,
 } as const;

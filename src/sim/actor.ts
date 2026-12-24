@@ -34,6 +34,7 @@ export function createActor(id: number, spec: PlayerSpec, ruleset: Ruleset): Act
     slideCooldown: 0,
     mantle: null,
     deployWindow: 0,
+    autoDeploy: false,
     inUpdraft: false,
     wading: 0,
     viewHeight: MOVEMENT.standView,

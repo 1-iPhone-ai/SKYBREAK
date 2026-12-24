@@ -114,6 +114,8 @@ export interface ActorCommand {
   buildHold: PieceType | null;
   /** Quick build places on press; otherwise press previews and release places. */
   quickBuild: boolean;
+  /** A held place button was cancelled (menu, pause, focus loss) rather than released. */
+  buildCancel?: boolean;
   rotatePressed: boolean;
   repairPressed: boolean;
   /** Sent once when a hold-to-dismantle completes. */
@@ -250,6 +252,10 @@ export interface EditRuntime {
   /** While select is held: the value being painted onto tiles. */
   paint: boolean | null;
   painted: number;
+  /** A select press that started in this edit session is still held. */
+  dragging: boolean;
+  /** Context to restore on confirm or cancel. */
+  returnMode: 'combat' | 'build';
 }
 
 export type DamageCause = 'weapon' | 'melee' | 'storm' | 'fall' | 'crush';
@@ -312,6 +318,8 @@ export interface Actor {
   mantle: MantleState | null;
   /** Seconds remaining during which the wingsuit may be deployed mid-air. */
   deployWindow: number;
+  /** Set for riders a falling tower drops: the wingsuit opens by itself before a hard fall. */
+  autoDeploy: boolean;
   inUpdraft: boolean;
   /** Water depth at the feet (0 on dry land). */
   wading: number;

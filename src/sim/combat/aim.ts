@@ -26,8 +26,17 @@ export function effectiveLook(a: Actor): { yaw: number; pitch: number } {
  * Over-the-shoulder camera. It pulls in when walls are between the pivot and
  * the desired position so it never looks from inside geometry.
  */
-export function cameraPose(world: World, a: Actor, pos: Vec3 = a.pos, viewHeight = a.viewHeight): AimRay {
-  const { yaw, pitch } = effectiveLook(a);
+export function cameraPose(
+  world: World,
+  a: Actor,
+  pos: Vec3 = a.pos,
+  viewHeight = a.viewHeight,
+  /** Newer view angles than the simulation has seen (rendering); recoil is still applied. */
+  look?: { yaw: number; pitch: number },
+): AimRay {
+  const { yaw, pitch } = look
+    ? { yaw: look.yaw + a.weapon.recoilYaw, pitch: Math.max(-1.45, Math.min(1.45, look.pitch + a.weapon.recoilPitch)) }
+    : effectiveLook(a);
   const dir = dirFromYawPitch(yaw, pitch);
   const right = rightXZ(yaw);
   const blend = a.aimBlend;
