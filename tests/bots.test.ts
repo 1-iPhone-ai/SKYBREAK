@@ -235,6 +235,17 @@ describe('moving and fighting', () => {
     }
   }, 30_000);
 
+  it('presses again when a heal did not start, say during a swing of the pick', () => {
+    const sim = makeSim();
+    const me = sim.actor(0);
+    giveContent(sim, me, { kind: 'consumable', id: 'mend', count: 2 });
+    me.health = 40;
+    sim.step([cmd(sim, 0, { meleePressed: true })]);
+    const ai = botsFor(sim, [0]);
+    for (let i = 0; i < 10 / SIM_DT; i++) tick(sim, ai);
+    expect(me.health).toBeGreaterThan(40);
+  });
+
   it('fights a duel inside the arena until one side is down', () => {
     const sim = makeSim({ map: flatMap({ colliders: [wall(-6, -2, 0, 2), wall(2, 6, 0, 2)] }), count: 2, mode: 'drill' });
     sim.placeActor(sim.actor(0), v3(0, 0, 12), 0);

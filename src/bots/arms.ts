@@ -91,7 +91,8 @@ export class Trigger {
   /** Starts the consumable in `slot`: select it, then one fresh press. */
   consume(actor: Actor, slot: number): FireButtons & { selectSlot: number | null } {
     const selected = actor.inventory.active === slot;
-    const ready = selected && !actor.use && actor.fireArmed && actor.weapon.equipTimer <= 0;
+    // A press that started nothing is let go of, so that the next tick can press again.
+    const ready = this.released && selected && !actor.use && actor.fireArmed && actor.weapon.equipTimer <= 0;
     return { selectSlot: selected ? null : slot, ...(ready ? this.press() : this.release()) };
   }
 

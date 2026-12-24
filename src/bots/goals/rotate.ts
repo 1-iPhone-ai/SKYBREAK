@@ -2,7 +2,7 @@
 import { dist, distXZ, v3, type Vec3 } from '../../shared/math';
 import type { TowerDef } from '../../map/types';
 import { MOVEMENT, WEAPONS } from '../../sim/tuning';
-import { equippedWeapon } from '../../sim/combat/handling';
+import { canUseHands, equippedWeapon } from '../../sim/combat/handling';
 import type { Sim } from '../../sim/sim';
 import type { Actor } from '../../sim/types';
 import { totalRounds } from '../arms';
@@ -188,7 +188,8 @@ export class StormGoal implements Goal {
     const info = frame.sim.env.braceInfo(route.tower!.id, route.brace!);
     if (!info) return false;
     const actor = bot.actor;
-    if (canHit(frame.sim, actor, info.pos, route.tower!.id, route.brace!)) {
+    // A swimmer cannot shoot, however clear the line: waiting there for it would never end.
+    if (canUseHands(actor) && canHit(frame.sim, actor, info.pos, route.tower!.id, route.brace!)) {
       intent.shoot = info.pos;
       return true;
     }

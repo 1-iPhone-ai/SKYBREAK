@@ -1,6 +1,7 @@
 /** The wind towers: riding a lift to the perch, and shooting out a brace to deny it. */
 import { dist, distXZ, normalize, sub, v3, type Vec3 } from '../../shared/math';
 import type { TowerDef } from '../../map/types';
+import { canUseHands } from '../../sim/combat/handling';
 import type { Sim } from '../../sim/sim';
 import type { Actor } from '../../sim/types';
 import { armed, rounds, totalRounds, weapons } from '../arms';
@@ -169,7 +170,7 @@ export class TowerGoal implements Goal {
       this.plan = null;
       return;
     }
-    if (canHit(sim, actor, info.pos, tower.id, plan.brace) && !inside(actor.pos, info.footprint)) {
+    if (canUseHands(actor) && canHit(sim, actor, info.pos, tower.id, plan.brace) && !inside(actor.pos, info.footprint)) {
       intent.shoot = info.pos;
       intent.crouch = true;
       return;
