@@ -60,11 +60,11 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * `settings` are merged into the stored settings before the game starts, and
  * `init` is an extra script run in the page before the game's own. `scale`
  * below 1 renders fewer pixels for the same layout. `screen` is the one to wait
- * for before returning.
+ * for before returning, and `touch` emulates a phone's touch screen.
  */
-export async function openGame(url, { width = 1280, height = 720, scale = 1, settings = { quality: 'low' }, query = '', init, screen = 'home' } = {}) {
+export async function openGame(url, { width = 1280, height = 720, scale = 1, settings = { quality: 'low' }, query = '', init, screen = 'home', touch = false } = {}) {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch });
   const external = [];
   await context.route('**/*', (route) => {
     const u = new URL(route.request().url());

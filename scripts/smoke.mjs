@@ -3,7 +3,8 @@
  * every mode in both rulesets, drop and landing, pause and restart, a match
  * started from a controller, a lost and restored graphics context, the
  * settings screen at a compact and a wide desktop size, a browser without
- * WebGL 2, and no shader compiled during play.
+ * WebGL 2, touch controls on an emulated phone, and no shader compiled during
+ * play.
  *
  *   npm run smoke            (writes artifacts/smoke/)
  */
@@ -204,6 +205,90 @@ try {
       return `error screen with ${shown.join(', ')}; Enter reloads`;
     } finally {
       await blank.close();
+    }
+  });
+
+  await step('touch, emulating a phone held sideways: look, walk, jump, switch item, build', async () => {
+    const phone = await openGame(server.url, { width: 844, height: 390, touch: true });
+    const { page } = phone;
+    try {
+      const button = (text) => page.locator('button:visible', { hasText: text }).first();
+      await button('Practice').tap();
+      await until(page, (s) => s.screen === 'practice', { label: 'practice menu' });
+      await page.locator('button[data-ruleset="build"]:visible').tap();
+      await button('Practice course').tap();
+      const start = await until(page, (s) => s.state === 'playing' && s.mode === 'practice', { timeout: 120_000, label: 'practice' });
+
+      // One finger at a time, held for long enough that the game sees it.
+      const cdp = await page.context().newCDPSession(page);
+      const finger = async (type, x, y) => {
+        await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+        await frames(page);
+      };
+      const middle = async (selector) => {
+        const box = await page.locator(selector).boundingBox();
+        if (!box) throw new Error(`${selector} is not on screen`);
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width };
+      };
+      const tap = async (selector) => {
+        const m = await middle(selector);
+        await finger('touchStart', m.x, m.y);
+        await finger('touchEnd');
+      };
+
+      await finger('touchStart', 500, 130);
+      await finger('touchMove', 620, 130);
+      await finger('touchEnd');
+      await until(page, (s) => Math.abs(s.look.yaw - start.look.yaw) > 0.1, { label: 'a drag turning the camera' });
+
+      // The layout editor has copies of these buttons: take the ones over the match.
+      const stick = await middle('.sb-touch > .sb-touch-stick');
+      await finger('touchStart', stick.x, stick.y);
+      await finger('touchMove', stick.x, stick.y - stick.width * 0.35);
+      const walked = await until(page, (s) => Math.hypot(s.me.pos.x - start.me.pos.x, s.me.pos.z - start.me.pos.z) > 1.5, { label: 'walking with the stick' });
+      await finger('touchEnd');
+      await until(page, (s) => s.me.move === 'ground' && Math.hypot(s.me.vel.x, s.me.vel.z) < 0.1, { label: 'standing still' });
+
+      // A jump can be over before the next poll, so the page watches every frame for it.
+      await page.evaluate(() => {
+        const watch = () => {
+          if (window.__skybreak.snapshot().me.move === 'air') window.__jumped = true;
+          else requestAnimationFrame(watch);
+        };
+        requestAnimationFrame(watch);
+      });
+      await tap('.sb-touch > .sb-touch-jump');
+      await page.waitForFunction(() => window.__jumped, null, { timeout: 30_000 });
+      await until(page, (s) => s.me.move === 'ground', { label: 'landing' });
+
+      await tap('[data-slot="slot2"]');
+      await until(page, (s) => s.me.inventory.active === 1, { label: 'the second hotbar slot' });
+
+      await tap('.sb-touch > .sb-touch-pause');
+      await until(page, (s) => s.screen === 'pause', { label: 'pause by touch' });
+      await button('Unlimited materials').tap();
+      await button('Resume').tap();
+      await until(page, (s) => s.state === 'playing', { label: 'resume by touch' });
+      await tap('.sb-touch > .sb-touch-buildToggle');
+      await until(page, (s) => s.me.mode === 'build', { label: 'build mode' });
+      // Lifting off a piece button places it; after turning, Place puts down another.
+      let pieces = (await snapshot(page)).pieces.length;
+      await tap('.sb-touch > .sb-touch-wall');
+      await until(page, (s) => s.pieces.length > pieces, { label: 'a wall placed by its button' });
+      await finger('touchStart', 520, 130);
+      await finger('touchMove', 800, 130);
+      await finger('touchEnd');
+      pieces = (await snapshot(page)).pieces.length;
+      await tap('.sb-touch > .sb-touch-place');
+      await until(page, (s) => s.pieces.length > pieces, { label: 'a second wall placed by Place' });
+      await screenshot(page, 'touch-build');
+
+      const late = await lateShaders(page);
+      if (late) throw new Error(`${late} shaders compiled during play`);
+      if (phone.errors.length || phone.external.length) throw new Error([...phone.errors, ...phone.external].slice(0, 3).join(' | '));
+      return `walked ${Math.hypot(walked.me.pos.x - start.me.pos.x, walked.me.pos.z - start.me.pos.z).toFixed(1)} m`;
+    } finally {
+      await phone.close();
     }
   });
 
