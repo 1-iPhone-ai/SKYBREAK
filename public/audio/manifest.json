@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "format": "wav pcm16 mono",
+  "sampleRate": 22050,
+  "license": "CC0-1.0",
+  "source": "Synthesized by scripts/generate-audio.mjs; original to this repository.",
+  "clips": {
+    "step_stone": [
+      "step_stone_1.wav",
+      "step_stone_2.wav",
+      "step_stone_3.wav"
+    ],
+    "step_grass": [
+      "step_grass_1.wav",
+      "step_grass_2.wav",
+      "step_grass_3.wav"
+    ],
+    "step_sand": [
+      "step_sand_1.wav",
+      "step_sand_2.wav",
+      "step_sand_3.wav"
+    ],
+    "step_metal": [
+      "step_metal_1.wav",
+      "step_metal_2.wav",
+      "step_metal_3.wav"
+    ],
+    "step_wood": [
+      "step_wood_1.wav",
+      "step_wood_2.wav",
+      "step_wood_3.wav"
+    ],
+    "step_gravel": [
+      "step_gravel_1.wav",
+      "step_gravel_2.wav",
+      "step_gravel_3.wav"
+    ],
+    "step_water": [
+      "step_water_1.wav",
+      "step_water_2.wav",
+      "step_water_3.wav"
+    ],
+    "slide": [
+      "slide.wav"
+    ],
+    "jump": [
+      "jump.wav"
+    ],
+    "land_soft": [
+      "land_soft.wav"
+    ],
+    "land_hard": [
+      "land_hard.wav"
+    ],
+    "mantle": [
+      "mantle.wav"
+    ],
+    "splash": [
+      "splash.wav"
+    ],
+    "swim": [
+      "swim_1.wav",
+      "swim_2.wav"
+    ],
+    "deploy": [
+      "deploy.wav"
+    ],
+    "shot_carbine": [
+      "shot_carbine_1.wav",
+      "shot_carbine_2.wav",
+      "shot_carbine_3.wav"
+    ],
+    "shot_scattergun": [
+      "shot_scattergun_1.wav",
+      "shot_scattergun_2.wav"
+    ],
+    "shot_longrifle": [
+      "shot_longrifle_1.wav",
+      "shot_longrifle_2.wav"
+    ],
+    "shot_carbine_far": [
+      "shot_carbine_far.wav"
+    ],
+    "shot_scattergun_far": [
+      "shot_scattergun_far.wav"
+    ],
+    "shot_longrifle_far": [
+      "shot_longrifle_far.wav"
+    ],
+    "dry_fire": [
+      "dry_fire.wav"
+    ],
+    "reload_carbine_start": [
+      "reload_carbine_start.wav"
+    ],
+    "reload_carbine_end": [
+      "reload_carbine_end.wav"
+    ],
+    "reload_scattergun_start": [
+      "reload_scattergun_start.wav"
+    ],
+    "reload_scattergun_end": [
+      "reload_scattergun_end.wav"
+    ],
+    "reload_longrifle_start": [
+      "reload_longrifle_start.wav"
+    ],
+    "reload_longrifle_end": [
+      "reload_longrifle_end.wav"
+    ],
+    "equip": [
+      "equip.wav"
+    ],
+    "melee_swing": [
+      "melee_swing_1.wav",
+      "melee_swing_2.wav"
+    ],
+    "melee_hit": [
+      "melee_hit_1.wav",
+      "melee_hit_2.wav"
+    ],
+    "impact_stone": [
+      "impact_stone_1.wav",
+      "impact_stone_2.wav"
+    ],
+    "impact_grass": [
+      "impact_grass.wav"
+    ],
+    "impact_sand": [
+      "impact_sand.wav"
+    ],
+    "impact_metal": [
+      "impact_metal_1.wav",
+      "impact_metal_2.wav"
+    ],
+    "impact_wood": [
+      "impact_wood_1.wav",
+      "impact_wood_2.wav"
+    ],
+    "impact_water": [
+      "impact_water.wav"
+    ],
+    "impact_gravel": [
+      "impact_gravel.wav"
+    ],
+    "impact_flesh": [
+      "impact_flesh.wav"
+    ],
+    "shield_hit": [
+      "shield_hit.wav"
+    ],
+    "armor_break": [
+      "armor_break.wav"
+    ],
+    "headshot": [
+      "headshot.wav"
+    ],
+    "hitmarker": [
+      "hitmarker.wav"
+    ],
+    "elimination": [
+      "elimination.wav"
+    ],
+    "elim_confirm": [
+      "elim_confirm.wav"
+    ],
+    "hurt": [
+      "hurt.wav"
+    ],
+    "storm_tick": [
+      "storm_tick.wav"
+    ],
+    "pickup": [
+      "pickup.wav"
+    ],
+    "cache_open": [
+      "cache_open.wav"
+    ],
+    "drop": [
+      "drop.wav"
+    ],
+    "use_start": [
+      "use_start.wav"
+    ],
+    "heal_loop": [
+      "heal_loop.wav"
+    ],
+    "heal_done": [
+      "heal_done.wav"
+    ],
+    "armor_done": [
+      "armor_done.wav"
+    ],
+    "harvest": [
+      "harvest_1.wav",
+      "harvest_2.wav"
+    ],
+    "build_place": [
+      "build_place.wav"
+    ],
+    "piece_hit": [
+      "piece_hit_1.wav",
+      "piece_hit_2.wav"
+    ],
+    "piece_break": [
+      "piece_break_1.wav",
+      "piece_break_2.wav"
+    ],
+    "edit_confirm": [
+      "edit_confirm.wav"
+    ],
+    "door": [
+      "door.wav"
+    ],
+    "repair": [
+      "repair.wav"
+    ],
+    "collapse_warning": [
+      "collapse_warning.wav"
+    ],
+    "brace_hit": [
+      "brace_hit.wav"
+    ],
+    "tower_warning": [
+      "tower_warning.wav"
+    ],
+    "tower_crash": [
+      "tower_crash.wav"
+    ],
+    "storm_warning": [
+      "storm_warning.wav"
+    ],
+    "storm_closing": [
+      "storm_closing.wav"
+    ],
+    "match_end": [
+      "match_end.wav"
+    ],
+    "match_win": [
+      "match_win.wav"
+    ],
+    "ui_move": [
+      "ui_move.wav"
+    ],
+    "ui_accept": [
+      "ui_accept.wav"
+    ],
+    "ui_back": [
+      "ui_back.wav"
+    ],
+    "ui_error": [
+      "ui_error.wav"
+    ]
+  }
+}

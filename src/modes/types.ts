@@ -1,0 +1,59 @@
+/** Game modes: they own a Sim, its bots and any mode rules (drills, objectives). */
+import type { BotDebug } from '../bots/types';
+import type { InputAction } from '../input/types';
+import type { GameEvent } from '../sim/events';
+import type { Sim } from '../sim/sim';
+import type { ActorCommand, Difficulty, GameModeKind, Ruleset } from '../sim/types';
+
+export interface ObjectiveView {
+  id: string;
+  text: string;
+  /** Actions whose current bindings the HUD shows next to the text. */
+  actions: InputAction[];
+  done: boolean;
+}
+
+export interface DrillStats {
+  seed: number;
+  damageDealt: number;
+  damageTaken: number;
+  timeToFirstHit: number | null;
+  recent: { time: number; text: string; dealt: boolean; amount: number }[];
+  result: 'ongoing' | 'won' | 'lost' | 'draw';
+}
+
+export interface ModeHud {
+  kind: GameModeKind;
+  objectives: ObjectiveView[];
+  /** Index of the next objective, or -1. */
+  current: number;
+  drill: DrillStats | null;
+  banner: string | null;
+}
+
+/** Things a mode asks the app to do (it cannot rebuild itself). */
+export type ModeRequest = { type: 'restart'; newSeed: boolean } | { type: 'switchRuleset'; ruleset: Ruleset };
+
+export interface ModeController {
+  readonly kind: GameModeKind;
+  readonly ruleset: Ruleset;
+  readonly seed: number;
+  readonly sim: Sim;
+  readonly localId: number;
+  /** Commands for every non-local actor for the next tick (indexed by actor id). */
+  commands(out: (ActorCommand | null)[]): void;
+  /** Call after each sim step with the events it produced. */
+  afterStep(events: GameEvent[]): void;
+  hud(): ModeHud;
+  takeRequest(): ModeRequest | null;
+  botDebug(actorId: number): BotDebug | null;
+  botStats(): { thinkMs: number; pathQueries: number; pathMs: number };
+}
+
+export interface ModeOptions {
+  ruleset: Ruleset;
+  seed: number;
+  difficulty: Difficulty;
+  /** Solo only: total contestants including the player. */
+  population?: number;
+}
