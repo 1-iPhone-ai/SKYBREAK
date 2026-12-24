@@ -6,7 +6,7 @@ import { isBuried } from '../src/sim/combat/placement';
 import type { GameEvent } from '../src/sim/events';
 import { describePrompt, findInteraction } from '../src/sim/loot/loot';
 import type { Sim } from '../src/sim/sim';
-import { INVENTORY, SALVAGE } from '../src/sim/tuning';
+import { INVENTORY, LOOT, SALVAGE } from '../src/sim/tuning';
 import type { Actor, ActorCommand, ItemStack, LootContent, LootItem, Ruleset } from '../src/sim/types';
 import type { ColliderDef } from '../src/sim/world/collider';
 import { cmd, flatMap, makeSim } from './helpers';
@@ -352,6 +352,16 @@ describe('map loot', () => {
       for (const i of items(sim)) expect(isBuried(sim.world, i.pos)).toBe(false);
       if (ruleset === 'zero') expect(items(sim).some((i) => i.content.kind === 'salvage')).toBe(false);
     }
+  });
+
+  it('adds piles only for fields larger than the spots were laid out for', () => {
+    const guns = (count: number) =>
+      items(makeSim({ map: map(), seed: 5, count, loot: true })).filter((i) => i.content.kind === 'weapon').length;
+    expect(guns(16)).toBe(guns(1));
+    expect(guns(LOOT.authoredFor)).toBe(guns(1));
+    expect(guns(100)).toBeGreaterThan(guns(1) * 2);
+    const crowd = makeSim({ map: map(), seed: 5, count: 100, loot: true });
+    for (const i of items(crowd)) expect(isBuried(crowd.world, i.pos)).toBe(false);
   });
 
   it('is deterministic for a seed and varies between seeds', () => {

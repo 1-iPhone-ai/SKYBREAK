@@ -521,6 +521,8 @@ export const LOOT = {
   cacheItems: [2, 4],
   /** Radius of the ring an eliminated player's items spill into. */
   spillRadius: 0.9,
+  /** Contestants the authored spots supply; larger fields get extra piles beside them. */
+  authoredFor: 32,
 } as const;
 
 /** Navigation grid shared by bots and storm-zone validation. */

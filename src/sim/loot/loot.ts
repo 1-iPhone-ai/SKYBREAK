@@ -280,7 +280,22 @@ export function spawnMapLoot(sim: Sim): void {
   sim.map.caches.forEach((c, id) => {
     sim.loot.caches.push({ id, pos: { x: c.x, y: c.y, z: c.z }, yaw: c.yaw, opened: false });
   });
-  for (const spot of planSpots(sim)) fillSpot(sim, spot);
+  const spots = planSpots(sim);
+  for (const spot of spots) fillSpot(sim, spot);
+  addCrowdLoot(sim, spots);
+}
+
+/** Extra piles beside the authored ones, in proportion to contestants past `LOOT.authoredFor`. */
+function addCrowdLoot(sim: Sim, spots: readonly PlannedSpot[]): void {
+  const extra = Math.round(spots.length * Math.max(0, sim.actors.length / LOOT.authoredFor - 1));
+  const rng = sim.rng.loot;
+  for (let i = 0; i < extra; i++) {
+    const near = spots[i % spots.length]!.pos;
+    let pos = scatterSpot(sim.world, near, rng.float(0, Math.PI * 2), 1.8);
+    if (isBuried(sim.world, pos)) pos = near;
+    // Guns first: going unarmed is what a crowd suffers from.
+    fillSpot(sim, { pos, role: i % 2 === 0 ? 'weapon' : 'any' });
+  }
 }
 
 /**
