@@ -19,7 +19,7 @@ import { createLateFight, createSolo, type ModeController } from '../src/modes';
 import { distXZ, type Vec3 } from '../src/shared/math';
 import type { GameEvent } from '../src/sim/events';
 import { stormDuration } from '../src/sim/match/storm';
-import { SIM_HZ } from '../src/sim/tuning';
+import { SIM_HZ, WEAPONS } from '../src/sim/tuning';
 import type { Actor, ActorCommand, Difficulty, MoveState, Ruleset } from '../src/sim/types';
 
 /** A match still running this long after the last circle closed has failed. */
@@ -111,7 +111,7 @@ const median = (values: number[]): number => percentile(values, 0.5);
 const round = (v: number, places = 1): number => Math.round(v * 10 ** places) / 10 ** places;
 
 const armed = (a: Actor): boolean =>
-  a.inventory.slots.some((s) => s?.kind === 'weapon' && (s.mag > 0 || Object.values(a.inventory.ammo).some((n) => n > 0)));
+  a.inventory.slots.some((s) => s?.kind === 'weapon' && (s.mag > 0 || a.inventory.ammo[WEAPONS[s.id].ammo] > 0));
 
 /** createSolo, with a bot in the human's seat as well. */
 function lobby(ruleset: Ruleset, seed: number, population: number, difficulty: Difficulty) {
