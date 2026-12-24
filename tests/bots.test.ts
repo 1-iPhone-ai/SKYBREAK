@@ -99,6 +99,42 @@ describe('perception', () => {
     expect(contact(ai, 1)).toMatchObject({ visible: true, uncertainty: 0, pos: v3(-10, 0, -16) });
   });
 
+  it('looks once more, further out, when the spot it remembers turns out to be empty', () => {
+    const sim = makeSim({ map: flatMap(), count: 2 });
+    const me = sim.actor(0);
+    const other = sim.actor(1);
+    sim.placeActor(me, v3(0, 0, 0), 0);
+    sim.placeActor(other, v3(10, 0, -16), 0);
+    const ai = botsFor(sim, [0]);
+    watch(sim, ai, 1.5);
+    expect(contact(ai, 1)!.visible).toBe(true);
+
+    // Gone: behind the bot, where it cannot be seen.
+    sim.placeActor(other, v3(0, 0, 60), 0);
+    watch(sim, ai, 2);
+    expect(contact(ai, 1)!.pos).toEqual(v3(10, 0, -16));
+
+    // Walked there in two hops: a jump of more than 12 m counts as a respawn and wipes memory.
+    sim.placeActor(me, v3(5, 0, -8), 0);
+    watch(sim, ai, SIM_DT);
+    sim.placeActor(me, v3(10, 0, -16), 0);
+    watch(sim, ai, 0.5);
+    const second = contact(ai, 1)!;
+    expect(second.visible).toBe(false);
+    const step = distXZ(second.pos, v3(10, 0, -16));
+    expect(step).toBeGreaterThanOrEqual(6);
+    expect(step).toBeLessThanOrEqual(13);
+    // The live position is not part of it.
+    expect(distXZ(second.pos, other.pos)).toBeGreaterThan(30);
+
+    const to = { ...second.pos };
+    sim.placeActor(me, v3((10 + to.x) / 2, 0, (-16 + to.z) / 2), 0);
+    watch(sim, ai, SIM_DT);
+    sim.placeActor(me, v3(to.x, 0, to.z), 0);
+    watch(sim, ai, 0.5);
+    expect(contact(ai, 1)).toBeUndefined();
+  });
+
   it('sees through an edited window and loses the target when the edit is closed', () => {
     const sim = makeSim({ count: 2 });
     const me = sim.actor(0);

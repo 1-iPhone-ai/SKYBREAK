@@ -539,7 +539,8 @@ export class HuntGoal implements Goal {
       // Nothing here: look around.
       intent.look = null;
       intent.view = { yaw: actor.yaw + 0.08, pitch: 0 };
-      if (this.quarry !== null) bot.senses.contacts.delete(this.quarry);
+      // Only the quarry's own spot counts as checking on it, not a noise looked into.
+      if (this.quarry !== null && bot.senses.contacts.get(this.quarry)?.pos === to) bot.senses.cold(this.quarry, frame.time);
       if (bot.senses.racket?.pos === to) bot.senses.racket = null;
       this.at = null;
     } else if (state === 'failed' && this.quarry !== null) {

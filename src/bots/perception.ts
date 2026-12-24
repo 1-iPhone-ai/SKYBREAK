@@ -12,6 +12,7 @@ import type { Sim } from '../sim/sim';
 import { HEARING, MOVEMENT } from '../sim/tuning';
 import type { Actor } from '../sim/types';
 import type { Skill } from './profile';
+import { noDrop } from './spatial';
 
 export interface Contact {
   /** The actor, as a key only: it says nothing about where they are now. */
@@ -30,6 +31,8 @@ export interface Contact {
   updatedAt: number;
   /** Position error when it was last updated (metres). */
   noise: number;
+  /** A second spot has been tried since then. */
+  searched: boolean;
   /** Behaviour may act on this contact from this time (reaction delay). */
   knownAt: number;
   hurtMeAt: number;
@@ -38,6 +41,9 @@ export interface Contact {
 }
 
 const SIGHT_RANGE = 180;
+/** A second look at a lost target goes at least this far from the first spot, and at most that far. */
+const SEARCH_MIN = 6;
+const SEARCH_MAX = 12;
 /*
  * Half-angles of the view, matched to the player's camera at its default field
  * of view (75 degrees tall, so about 54 to each side at 16:9).
@@ -138,11 +144,33 @@ export class Senses {
     for (const id of this.pending.keys()) if (!seen.has(id)) this.pending.delete(id);
     for (const c of this.contacts.values()) {
       if (c.visible && !seen.has(c.id)) c.visible = false;
-      // Standing where it should be and seeing nobody: the trail is cold.
+      // Standing where it should be and seeing nobody.
       if (!c.visible && time - c.updatedAt > 1.5 && distXZ(me.pos, c.pos) < 3 && Math.abs(me.pos.y - c.pos.y) < 2) {
-        this.contacts.delete(c.id);
+        this.cold(c.id, time);
       }
     }
+  }
+
+  /**
+   * A remembered spot has been checked and nobody is there. Whoever it was has had time
+   * to move, so try once somewhere they could have got to; after that the trail is cold.
+   */
+  cold(id: number, time: number): void {
+    const c = this.contacts.get(id);
+    if (!c) return;
+    const spread = Math.min(SEARCH_MAX, this.uncertainty(c, time));
+    if (!c.searched && spread >= SEARCH_MIN) {
+      const angle = this.rng.float(0, Math.PI * 2);
+      const far = spread * this.rng.float(0.75, 1);
+      const spot = this.sim.nav.nearest(v3(c.pos.x + Math.cos(angle) * far, c.pos.y, c.pos.z + Math.sin(angle) * far));
+      // Not across a ravine, where getting there would mean a long way round.
+      if (spot && distXZ(spot, c.pos) >= SEARCH_MIN && Math.abs(spot.y - c.pos.y) < 3 && noDrop(this.sim, c.pos, spot)) {
+        copy(c.pos, spot);
+        c.searched = true;
+        return;
+      }
+    }
+    this.contacts.delete(id);
   }
 
   /** Records a clear sight of `a`, once the reaction time has passed. */
@@ -166,6 +194,7 @@ export class Senses {
     c.seenAt = time;
     c.updatedAt = time;
     c.noise = 0;
+    c.searched = false;
     c.knownAt = Math.min(c.knownAt, time);
   }
 
@@ -179,6 +208,7 @@ export class Senses {
       seenAt: -Infinity,
       updatedAt: knownAt,
       noise: 0,
+      searched: false,
       knownAt,
       hurtMeAt: -Infinity,
       dealt: 0,
@@ -329,6 +359,7 @@ export class Senses {
     c.pos.z = pos.z + Math.sin(angle) * radius;
     c.vel.x = c.vel.y = c.vel.z = 0;
     c.noise = noise;
+    c.searched = false;
     c.updatedAt = time;
     c.visible = false;
   }

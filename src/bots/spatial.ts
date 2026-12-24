@@ -60,6 +60,11 @@ export function inArena(arena: Arena | null, point: Vec3): Vec3 {
 /** Whether a straight walk between two floors has nothing in the way and no trench. */
 function clearWalk(sim: Sim, from: Vec3, to: Vec3): boolean {
   if (!BODY.every((h) => sim.world.segmentClear(v3(from.x, from.y + h, from.z), v3(to.x, to.y + h, to.z), 'solid'))) return false;
+  return noDrop(sim, from, to);
+}
+
+/** No ravine or cliff lies on the straight line between two spots. */
+export function noDrop(sim: Sim, from: Vec3, to: Vec3): boolean {
   for (const t of [0.25, 0.5, 0.75]) {
     const level = from.y + (to.y - from.y) * t;
     const y = floorAt(sim, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, level + MOVEMENT.stepHeight);
