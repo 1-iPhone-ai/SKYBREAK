@@ -28,6 +28,8 @@ const HEADING_EAST = yawFromDir(1, 0);
 const Z = -10;
 const PAD_Y = PLATEAU + 1.5;
 const DECK_Y = PLATEAU + PRACTICE_COURSE.deckHeight;
+/** About 13 m from the firing position, well inside the scattergun's useful range. */
+const STAND = { x: -31, z: -17 };
 
 const zone = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Zone => ({
   minX: x0,
@@ -54,6 +56,9 @@ function courseGeometry(b: MapBuilder): void {
   b.add(box(-48, -36, PLATEAU - 0.5, DECK_Y, -16, -4, MAT.deck));
   b.add(slope(v3(-42.5, PLATEAU, 1.5), v3(-42.5, DECK_Y, -4), 3, MAT.deck));
   b.add(box(-37.38, -37.22, DECK_Y, DECK_Y + PRACTICE_COURSE.railHeight, -16, -4, MAT.rail));
+
+  // A stand at deck height: the close target for a shot through a firing window.
+  b.add(box(STAND.x - 0.6, STAND.x + 0.6, PLATEAU, DECK_Y, STAND.z - 0.6, STAND.z + 0.6, MAT.deck));
 
   // Turbine housing to shoulder-peek around, facing the mast's braces.
   b.add(box(-30.9, -29.1, PLATEAU, PLATEAU + PRACTICE_COURSE.turbineHeight, -8.4, -5.6, MAT.turbine, { climbable: false }));
@@ -102,7 +107,7 @@ export function buildPractice(b: MapBuilder, towers: readonly TowerDef[]): Pract
     targets: [
       { a: v3(-27, PLATEAU, -19), b: v3(-27, PLATEAU, -12), speed: 1.6 },
       { a: v3(-24, PLATEAU, -5), b: v3(-24, PLATEAU, 3), speed: 2.4 },
-      { a: v3(-25, PLATEAU, -23), b: v3(-25, PLATEAU, -23), speed: 0 },
+      { a: v3(STAND.x, DECK_Y, STAND.z), b: v3(STAND.x, DECK_Y, STAND.z), speed: 0 },
     ],
     rack: rack(),
     switches: [
