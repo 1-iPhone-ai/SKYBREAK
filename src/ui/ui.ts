@@ -222,7 +222,8 @@ class UiRoot implements Ui, UiEnv {
   private closeOverlayByUser(): void {
     this.applyOverlay(null);
     this.input.releaseAll();
-    if (this.input.device() === 'kbm') this.input.requestPointerLock();
+    // Spectators keep the mouse for their buttons.
+    if (this.input.device() === 'kbm' && !this.lastFrame?.ctx.spectating) this.input.requestPointerLock();
   }
 
   private frame(ctx: HudContext, dt: number): Frame {

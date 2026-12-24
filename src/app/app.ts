@@ -497,7 +497,9 @@ export class App {
           if (this.state === 'playing') this.toggleOverlay('inventory');
           return;
         case 'back':
-          if (overlay) this.closeOverlay();
+          // The inventory handles Back itself: it may only be cancelling an item move.
+          if (overlay === 'inventory') this.ui.navigate(a);
+          else if (overlay) this.closeOverlay();
           return;
         case 'waypoint':
           this.toggleWaypoint();
@@ -686,6 +688,7 @@ export class App {
         ? [...sim.build.pieces.values()].map((p) => ({ id: p.id, type: p.type, owner: p.owner, removed: p.removed, hp: p.hp, gx: p.gx, gz: p.gz, y: p.y, axis: p.axis }))
         : [],
       towers: sim ? sim.env.towers.map((t) => ({ id: t.id, phase: t.phase, direction: t.direction })) : [],
+      weaponsOnGround: sim ? [...sim.loot.items.values()].filter((i) => i.content.kind === 'weapon').map((i) => ({ x: i.pos.x, y: i.pos.y, z: i.pos.z })) : [],
       actors: sim
         ? sim.actors.map((a) => ({ id: a.id, alive: a.alive, x: a.pos.x, y: a.pos.y, z: a.pos.z, health: a.health, armor: a.armor, overshield: a.overshield, move: a.move }))
         : [],

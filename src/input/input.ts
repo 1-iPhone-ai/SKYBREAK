@@ -861,6 +861,8 @@ class Input implements SkybreakInput {
     if (index !== this.activePad) return;
     this.activePad = null;
     this.buildCancelled = true;
+    // Dropped by the unplug, not released by the player: it must not confirm an edit.
+    if (this.selectWasHeld && this.selectSource === 'gamepad') this.selectForced = true;
     for (const c of this.controls.values()) if (c.source === 'gamepad') this.forget(c);
     this.leftStick = { x: 0, y: 0 };
     this.rightStick = { x: 0, y: 0 };
@@ -1083,6 +1085,8 @@ class Input implements SkybreakInput {
 
   private dropKeys(): void {
     this.buildCancelled = true;
+    // Dropped because their releases will never arrive: not a release that confirms an edit.
+    if (this.selectWasHeld && this.selectSource !== 'gamepad') this.selectForced = true;
     for (const c of this.controls.values()) if (c.source !== 'gamepad') this.forget(c);
   }
 

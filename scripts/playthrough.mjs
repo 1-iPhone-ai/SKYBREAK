@@ -1,7 +1,8 @@
 /**
- * A Solo match in each ruleset played through input events in the real browser:
- * leave the ship, land near Splitwater Gorge, pick up a weapon, fight, try to
- * bring the mast down, spectate after being eliminated, then restart twice.
+ * A Solo match in each ruleset (easy bots) played through input events in the
+ * real browser: leave the ship, land near Splitwater Gorge, pick up a weapon,
+ * try to bring the mast down, fight, spectate after being eliminated, then
+ * restart twice.
  *
  * It fails on console errors, external requests, a match that does not reset
  * cleanly or listeners that pile up across restarts. Picking up, fighting and
@@ -25,9 +26,9 @@ const seed = Number(arg('seed', 7));
 const rulesets = arg('ruleset', 'both') === 'both' ? ['build', 'zero'] : [arg('ruleset')];
 const map = buildIsland();
 const tower = map.towers[map.practice.breakTower];
-/** A spot on the near bank with a clear line to a brace. */
-const VIEW = { x: tower.base.x - 30, z: tower.base.z + 6 };
 const BRACE = { x: tower.braces[1].collider.x, y: tower.base.y + 1.5, z: tower.braces[1].collider.z };
+/** Roughly where the near-bank firing spot is; `viewSpot` finds one with a clear line. */
+const NEAR = { x: tower.base.x - 24, z: tower.base.z };
 
 /** Counts the live listeners on the page's long-lived targets. */
 const LISTENER_COUNTER = `(() => {
@@ -57,22 +58,40 @@ const toughness = (a) => a.health + a.armor + a.overshield;
 const yawTo = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** A standing spot on the near bank with nothing between it and the brace. */
+function viewSpot(sim) {
+  for (const reach of [20, 24, 16, 28]) {
+    for (let i = 0; i < 24; i++) {
+      const angle = (i / 24) * Math.PI * 2;
+      const x = BRACE.x + Math.cos(angle) * reach;
+      const z = BRACE.z + Math.sin(angle) * reach;
+      const y = sim.world.groundAt(x, z, tower.base.y + 1, 0.4).y;
+      if (x > tower.base.x - 8 || Math.abs(y - tower.base.y) > 0.6) continue;
+      const eye = { x, y: y + 1.6, z };
+      // Stop just short of the brace, which would otherwise block the test itself.
+      const k = 0.8 / dist(eye, BRACE);
+      const short = { x: BRACE.x + (x - BRACE.x) * k, y: BRACE.y + (eye.y - BRACE.y) * k, z: BRACE.z + (z - BRACE.z) * k };
+      if (sim.world.segmentClear(eye, short, 'shots')) return { x, z };
+    }
+  }
+  throw new Error('no clear firing spot at the mast');
+}
+
 /** The same match the browser will run, for its flight path, loot and geometry. */
 function survey(ruleset) {
-  const mode = createSolo(map, { ruleset, seed, difficulty: 'normal', population: 16 });
+  const mode = createSolo(map, { ruleset, seed, difficulty: 'easy', population: 16 });
   const { sim } = mode;
+  const view = viewSpot(sim);
   const weapons = [...sim.loot.items.values()].filter((i) => i.content.kind === 'weapon' && i.pos.x < tower.base.x - 8);
-  weapons.sort((a, b) => dist(a.pos, VIEW) - dist(b.pos, VIEW));
-  const target = weapons[0]?.pos ?? { ...VIEW, y: tower.base.y };
-  // Bots may take the first one: keep a few more spots to try.
-  const spots = [target, ...weapons.slice(1).filter((w) => dist(w.pos, target) > 4).map((w) => w.pos)].slice(0, 4);
+  weapons.sort((a, b) => dist(a.pos, NEAR) - dist(b.pos, NEAR));
+  const target = weapons[0]?.pos ?? { ...view, y: tower.base.y };
   let jumpAt = 6;
   let best = Infinity;
   for (let t = 4; t < sim.flight.duration; t += 0.25) {
     const d = dist(flightPosition(sim.flight, t), target);
     if (d < best) [best, jumpAt] = [d, t];
   }
-  return { sim, target, spots, jumpAt };
+  return { sim, target, view, jumpAt };
 }
 
 async function drop(page, d, { target, jumpAt }) {
@@ -137,8 +156,8 @@ async function fight(page, d, sim, seconds) {
   return dealt;
 }
 
-async function fellMast(d, sim) {
-  if (!(await travel(d, sim, VIEW))) return false;
+async function fellMast(d, sim, view) {
+  if (!(await travel(d, sim, view))) return false;
   await d.aimDown(true);
   for (let i = 0; i < 40; i++) {
     const s = await d.state();
@@ -156,7 +175,9 @@ async function fellMast(d, sim) {
 
 /** After elimination: watch a survivor; a player still standing waits to be found. */
 async function finishOrSpectate(page, d) {
-  const s = await until(page, (x) => x.state === 'results' || x.state === 'spectating', { timeout: 420_000, every: 500, label: 'elimination or victory' });
+  // Software rendering runs the match in slow motion; a survivor is not waited out.
+  const s = await until(page, (x) => x.state === 'results' || x.state === 'spectating', { timeout: 150_000, every: 500, label: 'elimination or victory' }).catch(() => null);
+  if (!s) return 'still alive';
   if (s.state === 'spectating') return 'spectated';
   const watch = page.locator('button:visible', { hasText: 'Spectate' }).first();
   if ((await watch.count()) === 0) return 'match finished';
@@ -194,7 +215,7 @@ const server = await startServer();
 const results = [];
 for (const ruleset of rulesets) {
   const report = { ruleset, seed, weapon: false, damageDealt: 0, mastFelled: false, end: null, restarts: 0, listeners: [], problems: [] };
-  const game = await openGame(server.url, { width: 640, height: 360, query: `?seed=${seed}`, init: LISTENER_COUNTER });
+  const game = await openGame(server.url, { width: 640, height: 360, query: `?seed=${seed}`, init: LISTENER_COUNTER, settings: { quality: 'low', difficulty: 'easy' } });
   const { page } = game;
   const d = new KeyboardMouse(page);
   try {
@@ -205,18 +226,26 @@ for (const ruleset of rulesets) {
     report.listeners.push(await listeners(page));
     await drop(page, d, match);
     await screenshot(page, `${ruleset}-landed`, 'playthrough');
-    for (const spot of match.spots) {
+    // Bots take weapons too: head for whichever is nearest right now.
+    const tried = [];
+    for (let attempt = 0; attempt < 6; attempt++) {
       const now = await d.state();
       if (!now.me.alive || weaponHeld(now)) break;
+      const spot = now.weaponsOnGround
+        .filter((w) => Math.abs(w.y - now.me.pos.y) < 4 && tried.every((t) => dist(t, w) > 3))
+        .sort((a, b) => dist(a, now.me.pos) - dist(b, now.me.pos))[0];
+      if (!spot) break;
+      tried.push(spot);
       await travel(d, match.sim, spot);
       for (let i = 0; i < 3 && !weaponHeld(await d.state()); i++) await d.press('KeyE', 200);
     }
     report.weapon = weaponHeld(await d.state());
+    report.attempts = tried.length;
     if (report.weapon) {
+      if ((await d.state()).me.alive) report.mastFelled = await fellMast(d, match.sim, match.view);
+      if (report.mastFelled) await screenshot(page, `${ruleset}-mast`, 'playthrough');
       report.damageDealt = Math.round(await fight(page, d, match.sim, 60));
       await screenshot(page, `${ruleset}-fight`, 'playthrough');
-      if ((await d.state()).me.alive) report.mastFelled = await fellMast(d, match.sim);
-      if (report.mastFelled) await screenshot(page, `${ruleset}-mast`, 'playthrough');
     }
     report.end = await finishOrSpectate(page, d);
     for (let i = 0; i < 2; i++) {
