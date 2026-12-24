@@ -31,6 +31,8 @@
     "balance": "tsx scripts/balance.ts",
     "smoke": "node scripts/smoke.mjs",
     "sequences": "tsx scripts/sequences.mjs",
-    "perf": "node scripts/perf.mjs"
+    "perf": "node scripts/perf.mjs",
+    "screenshots": "tsx scripts/screenshots.mjs",
+    "playthrough": "tsx scripts/playthrough.mjs"
   }
 }

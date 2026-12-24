@@ -27,7 +27,8 @@ function run(cmd, args) {
 /** Builds (unless `build` is false) and serves dist/ with `vite preview`. */
 export async function startServer({ port = 4179, build = true } = {}) {
   if (build) await run('npx', ['vite', 'build']);
-  const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
+  // --bypass-lock: a preview the developer already has open must not fail the run.
+  const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort', '--host', '127.0.0.1', '--bypass-lock'], {
     cwd: ROOT,
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: true,
@@ -56,9 +57,10 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * A page on the game with external requests refused and errors recorded.
- * `settings` are merged into the stored settings before the game starts.
+ * `settings` are merged into the stored settings before the game starts, and
+ * `init` is an extra script run in the page before the game's own.
  */
-export async function openGame(url, { width = 1280, height = 720, settings = { quality: 'low' }, query = '' } = {}) {
+export async function openGame(url, { width = 1280, height = 720, settings = { quality: 'low' }, query = '', init } = {}) {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   const external = [];
@@ -85,6 +87,7 @@ export async function openGame(url, { width = 1280, height = 720, settings = { q
     },
     { settings, padId: PAD_ID },
   );
+  if (init) await context.addInitScript(init);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));

@@ -406,14 +406,14 @@ export const STRUCTURE_HP = {
 
 /** Storm schedule: an initial looting window, then warn+close cycles, then the final squeeze. */
 export const STORM = {
-  lootTime: 105,
+  lootTime: 120,
   cycles: [
-    { warn: 38, close: 42, radius: 190, dps: 1.5 },
-    { warn: 30, close: 35, radius: 110, dps: 3 },
-    { warn: 24, close: 30, radius: 62, dps: 5 },
-    { warn: 20, close: 30, radius: 26, dps: 7 },
+    { warn: 40, close: 45, radius: 190, dps: 1.5 },
+    { warn: 35, close: 40, radius: 110, dps: 3 },
+    { warn: 30, close: 35, radius: 62, dps: 5 },
+    { warn: 25, close: 35, radius: 26, dps: 7 },
   ],
-  finalClose: 40,
+  finalClose: 45,
   finalDps: 10,
   /** After the zone closes completely, damage grows by this much each second. */
   overtimeRampPerSecond: 1.2,

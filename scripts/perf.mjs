@@ -4,8 +4,11 @@
  * measure this machine's CPU, not a GPU; simulation and bot times are real CPU
  * costs.
  *
+ * Two seeded scenarios: `drop` is the opening of an ordinary match, `late` is a
+ * crowded fight with walls up and both wind towers coming down.
+ *
  *   npm run perf                       16, 32, 64 and 100 at 1920x1080, low quality
- *   npm run perf -- --width 1280 --height 720 --quality medium --seconds 30
+ *   npm run perf -- --width 1280 --height 720 --quality medium --seconds 30 --scenarios late
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
@@ -22,12 +25,14 @@ const quality = arg('quality', 'low');
 const seconds = Number(arg('seconds', 30));
 const seed = Number(arg('seed', 4242));
 const populations = String(arg('populations', '16,32,64,100')).split(',').map(Number);
+const scenarios = String(arg('scenarios', 'drop,late')).split(',');
 
 const server = await startServer();
 const rows = [];
 try {
-  for (const population of populations) {
-    const game = await openGame(server.url, { width, height, settings: { quality, population, showPerf: true }, query: `?seed=${seed}` });
+  for (const { scenario, population } of scenarios.flatMap((scenario) => populations.map((population) => ({ scenario, population })))) {
+    const query = `?seed=${seed}${scenario === 'late' ? '&bench=late' : ''}`;
+    const game = await openGame(server.url, { width, height, settings: { quality, population, showPerf: true }, query });
     const { page } = game;
     const version = game.browser.version();
     await clickButton(page, 'Play');
@@ -36,9 +41,12 @@ try {
     await sleep(seconds * 1000);
     const s = await snapshot(page);
     rows.push({
+      scenario,
       population,
       simSeconds: Number(s.time.toFixed(1)),
       alive: s.alive,
+      pieces: s.pieces.length,
+      towersDown: s.towers.filter((t) => t.phase === 'fallen').length,
       medianFrameMs: Number(s.perf.frameMs.toFixed(1)),
       p95FrameMs: Number(s.perf.frameP95.toFixed(1)),
       simMsPerTick: Number(s.perf.simMs.toFixed(2)),
