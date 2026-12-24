@@ -247,7 +247,7 @@ export function cuesForEvent(e: GameEvent, listener: Listener, victims: Readonly
         }),
       ];
     case 'splash':
-      return [actorCue('splash', e.actor, e.pos, me, { range: HEARING.land, gain: 0.9, own: 0.6, lift: 1.2, priority: 5 })];
+      return [actorCue('splash', e.actor, e.pos, me, { range: HEARING.swim, gain: 0.9, own: 0.6, ownCutoff: 3500, lift: 1.2, priority: 5 })];
     case 'swim':
       return [
         actorCue('swim', e.actor, e.pos, me, {
@@ -264,7 +264,7 @@ export function cuesForEvent(e: GameEvent, listener: Listener, victims: Readonly
         }),
       ];
     case 'deploy':
-      return [actorCue('deploy', e.actor, e.pos, me, { range: HEARING.footstepSprint, gain: 0.8, own: 0.65, priority: 5 })];
+      return [actorCue('deploy', e.actor, e.pos, me, { range: HEARING.land, gain: 0.8, own: 0.65, ownCutoff: 3500, priority: 5 })];
 
     case 'shot': {
       const long = e.weapon === 'longrifle';
@@ -344,7 +344,7 @@ export function cuesForEvent(e: GameEvent, listener: Listener, victims: Readonly
     case 'equip':
       return [actorCue('equip', e.actor, e.pos, me, { range: HEARING.pickup, gain: 0.6, own: 0.7, lift: 1.2 })];
     case 'dryfire':
-      return [actorCue('dry_fire', e.actor, e.pos, me, { range: HEARING.pickup, gain: 0.7, own: 1, lift: 1.2, ownPriority: 8 })];
+      return [actorCue('dry_fire', e.actor, e.pos, me, { range: HEARING.reload, gain: 0.7, own: 1, lift: 1.2, ownPriority: 8 })];
     case 'melee':
       return [actorCue('melee_swing', e.actor, e.pos, me, { range: HEARING.melee, gain: 0.7, own: 0.7 })];
     case 'meleeHit':
@@ -385,7 +385,7 @@ export function cuesForEvent(e: GameEvent, listener: Listener, victims: Readonly
     case 'drop':
       return [actorCue('drop', e.actor, e.pos, me, { range: HEARING.pickup, gain: 0.6, own: 0.7 })];
     case 'cacheOpen':
-      return [actorCue('cache_open', e.actor, e.pos, me, { range: HEARING.reload, gain: 0.9, own: 0.8, priority: 6 })];
+      return [actorCue('cache_open', e.actor, e.pos, me, { range: HEARING.mantle, gain: 0.9, own: 0.8, priority: 6 })];
     case 'harvest':
       return [actorCue('harvest', e.actor, e.pos, me, { range: HEARING.structureHit, gain: 0.8, own: 0.75, group: 'structure' })];
     case 'notice':

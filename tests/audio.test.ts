@@ -288,6 +288,10 @@ describe('event sounds', () => {
     expect(range(SAMPLES.towerFallen)).toBe(HEARING.towerFall);
     expect(range(SAMPLES.pieceDestroyed)).toBe(HEARING.structureBreak);
     expect(range(SAMPLES.edit)).toBe(HEARING.edit);
+    expect(range(SAMPLES.splash)).toBe(HEARING.swim);
+    expect(range(SAMPLES.deploy)).toBe(HEARING.land);
+    expect(range(SAMPLES.dryfire)).toBe(HEARING.reload);
+    expect(range(SAMPLES.cacheOpen)).toBe(HEARING.mantle);
   });
 
   it('keeps own footsteps quieter and duller than enemy ones', () => {

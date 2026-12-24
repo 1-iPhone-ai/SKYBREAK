@@ -133,7 +133,9 @@ Durations are approximate. "Event" is the simulation event that plays the clip.
 game events to clips; `engine.ts` plays them.
 
 - **Range** comes from `HEARING` in `src/sim/tuning.ts`, the same distances bots
-  hear with. Gain falls to zero at the range; far sounds lose treble.
+  hear with, except that a pick striking a salvage node or a standing mast
+  carries 40 m to the player and 18 m to a bot. Gain falls to zero at the range;
+  far sounds lose treble.
 - **Direction** is relative to the listener's head and yaw: stereo pan, with a
   duller, slightly quieter voice from behind.
 - **Cover:** if a ray from the listener's head to the source is blocked for
