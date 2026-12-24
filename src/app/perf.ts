@@ -10,6 +10,10 @@ class Ring {
   constructor(size: number) {
     this.data = new Float64Array(size);
   }
+  clear(): void {
+    this.i = 0;
+    this.n = 0;
+  }
   push(v: number): void {
     this.data[this.i] = v;
     this.i = (this.i + 1) % this.data.length;
@@ -31,6 +35,13 @@ export class PerfMeter {
   private readonly frames = new Ring(600);
   private readonly sims = new Ring(600);
   private readonly bots = new Ring(600);
+
+  /** A new match starts its own record: menu frames say nothing about it. */
+  reset(): void {
+    this.frames.clear();
+    this.sims.clear();
+    this.bots.clear();
+  }
 
   frame(dtSeconds: number): void {
     this.frames.push(dtSeconds * 1000);

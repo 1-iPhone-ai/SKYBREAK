@@ -216,6 +216,7 @@ export class App {
     this.viewedDiedAt = null;
     this.focusHeld = false;
     this.state = 'playing';
+    this.perf.reset();
     this.lastFrame = performance.now();
     this.ui.show('hud');
     this.captureMouse();
@@ -311,10 +312,12 @@ export class App {
 
   private frame(now: number): void {
     requestAnimationFrame((t) => this.frame(t));
-    const dt = Math.min(0.25, Math.max(0, (now - this.lastFrame) / 1000));
+    const elapsed = Math.max(0, (now - this.lastFrame) / 1000);
+    // The game clock is clamped after a stall; the meter records what really passed.
+    const dt = Math.min(0.25, elapsed);
     this.lastFrame = now;
     this.time += dt;
-    this.perf.frame(dt);
+    this.perf.frame(elapsed);
 
     const info = this.frameInfo();
     this.input.update(dt, info);
