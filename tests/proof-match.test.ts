@@ -1108,6 +1108,8 @@ describe('the app around a solo match', () => {
   const frames = (count: number, ms?: number) => {
     for (let i = 0; i < count; i++) frame(ms);
   };
+  /** A match appears two frames after it is asked for, behind the loading screen. */
+  const loaded = () => frames(2);
   const key = (type: 'keydown' | 'keyup', code: string) => void win.dispatch(type, { code, repeat: false });
   const tap = (code: string) => {
     key('keydown', code);
@@ -1153,6 +1155,11 @@ describe('the app around a solo match', () => {
 
   it('freezes storm, health, timers and positions while paused, then resumes without catch-up or stale input', () => {
     ui().callbacks.startSolo('zero');
+    // The loading screen is up first; asking again meanwhile does nothing.
+    expect([snap().state, snap().screen]).toEqual(['loading', 'loading']);
+    ui().callbacks.startSolo('build');
+    loaded();
+    expect([snap().state, snap().screen, snap().ruleset]).toEqual(['playing', 'hud', 'zero']);
     const sim: Sim = inner.mode.sim;
     inner.mode.commands = () => {}; // idle bots: only the clock, the storm and the player matter here
     const me = sim.actor(0);
@@ -1239,6 +1246,7 @@ describe('the app around a solo match', () => {
 
   it('also pauses on a hidden tab, a blurred window, a lost pointer lock and an unplugged controller', () => {
     ui().callbacks.startSolo('zero');
+    loaded();
     const sim: Sim = inner.mode.sim;
     const check = (cause: () => void) => {
       frames(10);
@@ -1282,6 +1290,7 @@ describe('the app around a solo match', () => {
   /** A new match with everyone stood on open ground and the bots' brains switched off. */
   function arena(): Sim {
     ui().callbacks.startSolo('zero');
+    loaded();
     const sim: Sim = inner.mode.sim;
     inner.mode.commands = () => {};
     frame();
@@ -1377,6 +1386,7 @@ describe('the app around a solo match', () => {
     expect(over.keys).toEqual(['restart', 'rematch', 'menu']); // nobody left to watch
     const seed = snap().seed;
     over.press('restart');
+    loaded();
     expect([snap().state, snap().screen, snap().tick, snap().alive, snap().me.health]).toEqual(['playing', 'hud', 0, 16, 100]);
     expect(snap().seed).not.toBe(seed);
     frame();
@@ -1384,6 +1394,7 @@ describe('the app around a solo match', () => {
     const restarted = snap().seed;
     const stops = shell.stopped;
     over.press('rematch');
+    loaded();
     expect([snap().seed, snap().tick, snap().state]).toEqual([restarted, 0, 'playing']);
     over.press('menu');
     expect([snap().state, snap().screen, snap().mode, snap().tick]).toEqual(['menu', 'home', null, 0]);
@@ -1399,6 +1410,7 @@ describe('the app around a solo match', () => {
     frames(60); // past the guard against a reload press meant for the fight
     const old = snap().seed;
     tap('KeyR');
+    loaded();
     expect([snap().state, snap().me.alive]).toEqual(['playing', true]);
     expect(snap().seed).not.toBe(old);
     ui().callbacks.quitToHome();

@@ -26,7 +26,7 @@ import { aimFriction } from './aimFriction';
 import { PerfMeter } from './perf';
 import { loadSettings, saveSettings, type Settings } from './settings';
 
-type AppState = 'boot' | 'menu' | 'playing' | 'spectating' | 'results' | 'paused';
+type AppState = 'boot' | 'menu' | 'loading' | 'playing' | 'spectating' | 'results' | 'paused';
 
 /** Seconds without a graphics context before a reload is offered. */
 const CONTEXT_WAIT = 10;
@@ -164,17 +164,41 @@ export class App {
     return this.seedCounter % 1_000_000;
   }
 
-  private start(kind: GameModeKind, ruleset: Ruleset, seed: number): void {
-    const opts: ModeOptions = { ruleset, seed, difficulty: this.settings.difficulty, population: this.settings.population };
+  /**
+   * Puts the loading screen up first: raising a world and its routes takes long
+   * enough to look like a freeze. `ready` runs once the new match is in place.
+   */
+  private start(kind: GameModeKind, ruleset: Ruleset, seed: number, ready?: () => void): void {
+    if (this.state === 'loading') return;
     this.audio.unlock();
     this.audio.stopAll();
+    this.input.releaseAll();
     this.ui.setOverlay(null);
+    this.state = 'loading';
+    // Asked now, while the click that started this still counts as a gesture.
+    if (this.input.device() === 'kbm') this.input.requestPointerLock();
+    this.ui.show('loading');
+    this.ui.setLoading(0.5, kind === 'solo' ? 'Preparing the drop' : 'Preparing the course');
+    // Two frames: one to lay the screen out, one for it to reach the display.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        this.begin(kind, ruleset, seed);
+        ready?.();
+      }),
+    );
+  }
+
+  private begin(kind: GameModeKind, ruleset: Ruleset, seed: number): void {
+    const opts: ModeOptions = { ruleset, seed, difficulty: this.settings.difficulty, population: this.settings.population };
     let mode: ModeController;
     try {
       const solo = this.benchmark ? createLateFight : createSolo;
       mode = kind === 'solo' ? solo(this.map, opts) : kind === 'practice' ? createPractice(this.map, opts) : createDrill(this.map, opts);
+      // The bots' route grid is built behind the loading screen, not on the first tick.
+      if (kind !== 'practice') mode.sim.nav.refresh();
     } catch (err) {
       console.error(err);
+      this.state = 'menu';
       this.ui.showError('Could not start the match', message(err), () => this.goHome());
       return;
     }
@@ -337,8 +361,8 @@ export class App {
 
     const request = mode.takeRequest();
     if (request?.type === 'restart') {
-      this.start(mode.kind, mode.ruleset, request.newSeed ? this.nextSeed() : mode.seed);
-      if (request.section) this.mode?.startSection?.(request.section);
+      const { section } = request;
+      this.start(mode.kind, mode.ruleset, request.newSeed ? this.nextSeed() : mode.seed, section ? () => this.mode?.startSection?.(section) : undefined);
     } else if (request?.type === 'switchRuleset') this.start(mode.kind, request.ruleset, mode.seed);
     else {
       this.checkOutcome();
