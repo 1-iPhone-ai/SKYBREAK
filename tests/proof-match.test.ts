@@ -1396,6 +1396,8 @@ describe('the app around a solo match', () => {
     over.press('rematch');
     loaded();
     expect([snap().seed, snap().tick, snap().state]).toEqual([restarted, 0, 'playing']);
+    // The rematch itself silences the last match, so no sound carries over or doubles.
+    expect(shell.stopped).toBeGreaterThan(stops);
     over.press('menu');
     expect([snap().state, snap().screen, snap().mode, snap().tick]).toEqual(['menu', 'home', null, 0]);
     expect(shell.stopped).toBeGreaterThan(stops);

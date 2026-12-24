@@ -155,3 +155,32 @@ describe('drill under pressure', () => {
     expect(hitsOn(events, 1).length).toBeGreaterThan(0);
   });
 });
+
+/** The drill against its real bot, the player scripted to step out and then stand. */
+function bout(ruleset: Ruleset) {
+  const mode = createDrill(map, { ruleset, seed: 11, difficulty: 'normal' });
+  const { sim } = mode;
+  const trace: string[] = [];
+  for (let i = 0; i < 120 / SIM_DT && sim.match.phase !== 'ended'; i++) {
+    const commands: (ActorCommand | null)[] = sim.actors.map(() => null);
+    mode.commands(commands);
+    const me = sim.actor(0);
+    const t = i * SIM_DT;
+    commands[0] = { ...idleCommand(me.yaw, me.pitch), moveX: t < 1.5 ? 1 : 0, moveY: t >= 1.5 && t < 3 ? 1 : 0 };
+    sim.step(commands);
+    mode.afterStep(sim.takeEvents());
+    if (i % 60 === 0) trace.push(JSON.stringify(sim.actors.map((a) => [a.pos, a.yaw, a.health, a.armor])));
+  }
+  trace.push(JSON.stringify(mode.hud().drill));
+  return { stats: mode.hud().drill!, trace };
+}
+
+describe.each(['build', 'zero'] as const)('the drill against its real bot, %s', (ruleset) => {
+  it('is pressed to a finish, and the same seed and inputs play out the same way', () => {
+    const first = bout(ruleset);
+    expect(first.stats.damageTaken).toBeGreaterThan(0);
+    expect(first.stats.result).toBe('lost');
+    expect(first.stats.recent.length).toBeGreaterThan(0);
+    expect(bout(ruleset).trace).toEqual(first.trace);
+  }, 60_000);
+});

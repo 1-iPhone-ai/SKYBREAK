@@ -285,6 +285,8 @@ describe('sliding', () => {
       s.drive(1, () => ({ ...sprinting, jumpPressed: true }));
       expect(s.a.move).toBe('air');
       expect(speed(s.a)).toBeLessThanOrEqual(M.slideJumpMaxSpeed + 1e-9);
+      // The first jump carries the slide's speed: well past a sprint.
+      if (cycle === 0) expect(speed(s.a)).toBeGreaterThan(M.sprintSpeed + 1);
       // Ride the jump, then slide again on landing.
       s.drive(seconds(1), () => sprinting, () => s.a.grounded);
       s.drive(1, () => ({ ...sprinting, crouchPressed: true }));
@@ -301,7 +303,8 @@ describe('sliding', () => {
     expect(speed(s.a)).toBeCloseTo(M.slideMaxSpeed, 4);
     s.drive(1, () => ({ jumpPressed: true }));
     expect(s.a.move).toBe('air');
-    expect(speed(s.a)).toBeLessThanOrEqual(M.slideJumpMaxSpeed + 1e-9);
+    // Faster than the cap on the ground, so the jump leaves at exactly the cap.
+    expect(speed(s.a)).toBeCloseTo(M.slideJumpMaxSpeed, 4);
   });
 });
 

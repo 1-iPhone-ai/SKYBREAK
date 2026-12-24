@@ -1,10 +1,11 @@
 /** Rendering that can be checked without WebGL: the slide pose, shot effects and fallen towers. */
-import { Matrix4, Vector3, type InstancedBufferGeometry, type Mesh } from 'three';
+import { InstancedMesh, Matrix4, Vector3, type InstancedBufferGeometry, type Mesh } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { buildIsland } from '../src/map/island';
 import { createAnim, poseActor, Solved, solve, type PoseResult } from '../src/render/characters/rig';
 import { Effects, type EffectHooks } from '../src/render/effects/effects';
 import { QUALITY } from '../src/render/quality';
+import { StructureView } from '../src/render/world/structures';
 import { TowerView } from '../src/render/world/towers';
 import { v3, type Vec3 } from '../src/shared/math';
 import type { GameEvent } from '../src/sim/events';
@@ -135,5 +136,81 @@ describe('tower stumps', () => {
       // The lowest fallen deck starts 0.15 m above the hinge.
       expect(stump.position.y + stump.geometry.boundingBox!.max.y - def.base.y).toBeLessThan(0.15);
     });
+  });
+});
+
+describe('what is drawn matches what is solid after a collapse', () => {
+  const canvas = () => {
+    // A canvas that accepts anything, for the brace symbol atlas.
+    const paint: Record<string, unknown> = new Proxy({}, { get: (t: Record<string, unknown>, k: string) => (k in t ? t[k] : () => paint), set: (t: Record<string, unknown>, k: string, v) => ((t[k] = v), true) });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) });
+  };
+
+  it.each([
+    [0, 0],
+    [0, 1],
+    [1, 0],
+    [1, 1],
+  ] as const)('tower %s fallen on side %s: the mast is gone and every collider of the fall is drawn', (tower, brace) => {
+    const map = buildIsland();
+    const sim = makeSim({ map });
+    const collider = [...sim.world.all()].find((c) => c.owner.kind === 'tower' && c.owner.id === map.towers[tower]!.id && c.owner.part === brace)!;
+    sim.damageCollider(collider, 10_000, 0, v3(collider.def.x, collider.def.y0, collider.def.z));
+    for (let i = 0; i < 15 * 60; i++) sim.env.step(1 / 60);
+    expect(sim.env.towers[tower]).toMatchObject({ phase: 'fallen', direction: brace });
+
+    canvas();
+    const view = new TowerView(map);
+    view.setSim(sim);
+    view.update(0);
+    vi.unstubAllGlobals();
+    const vis = (view as unknown as { towers: { mast: { visible: boolean }; fallen: (Mesh | null)[] }[] }).towers[tower]!;
+    expect(vis.mast.visible).toBe(false);
+    const mesh = vis.fallen[brace]!;
+    expect(mesh.visible).toBe(true);
+    const at = mesh.geometry.getAttribute('position');
+    for (const c of map.towers[tower]!.falls[brace].colliders) {
+      // Something is drawn inside the space each collider takes up.
+      const reach = Math.hypot(c.hx, c.hz) + 0.3;
+      let near = 0;
+      for (let i = 0; i < at.count && near < 4; i++)
+        if (Math.hypot(at.getX(i) - c.x, at.getZ(i) - c.z) <= reach && at.getY(i) >= c.y0 - 0.3 && at.getY(i) <= c.y1 + 0.3) near++;
+      expect(near, `${c.visual} at ${c.x},${c.z}`).toBe(4);
+    }
+  });
+
+  it('a wrecked structure is drawn as its rubble, not as it stood', () => {
+    const map = buildIsland();
+    const sim = makeSim({ map });
+    canvas();
+    const view = new StructureView(map);
+    view.setSim(sim);
+    const drawn = () => {
+      const places: string[] = [];
+      const m = new Matrix4();
+      view.group.traverse((o) => {
+        if (!(o instanceof InstancedMesh) || !o.visible) return;
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, m);
+          const p = new Vector3().setFromMatrixPosition(m);
+          places.push([p.x, p.y, p.z].map((n) => n.toFixed(2)).join(','));
+        }
+      });
+      return places;
+    };
+    const place = (c: ColliderDef) => [c.x, c.y0, c.z].map((n) => n.toFixed(2)).join(',');
+    const def = map.destructibles.find((d) => d.rubble?.length)!;
+    const before = drawn();
+    for (const c of def.colliders) expect(before).toContain(place(c));
+
+    const part = [...sim.world.all()].find((c) => c.owner.kind === 'destructible' && c.owner.id === def.id)!;
+    sim.damageCollider(part, 100_000, 0, v3(part.def.x, part.def.y0, part.def.z));
+    expect(sim.env.destructibles.get(def.id)!.destroyed).toBe(true);
+    view.update(0.016);
+    const after = drawn();
+    const rubble = new Set(def.rubble!.map(place));
+    for (const c of def.colliders) if (!rubble.has(place(c))) expect(after).not.toContain(place(c));
+    for (const r of def.rubble!) expect(after).toContain(place(r));
+    vi.unstubAllGlobals();
   });
 });

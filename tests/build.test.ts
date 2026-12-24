@@ -168,6 +168,8 @@ describe('placement', () => {
       expect(rejects(events)).toEqual([BUILD_REASONS.duplicate]);
       expect(pieces(sim)).toHaveLength(1);
       const spent = sim.actors.map((a) => START_SALVAGE - a.inventory.salvage);
+      // The one who paid is the one who owns it.
+      expect(spent[pieces(sim)[0]!.owner]).toBe(BUILD.cost.wall);
       expect(spent.sort()).toEqual([0, BUILD.cost.wall]);
       return pieces(sim)[0]!.owner;
     };
@@ -612,6 +614,7 @@ describe('ownership', () => {
     a.inventory.salvage = 0;
     expect(notices(tick(sim, { repairPressed: true }))).toEqual([BUILD_REASONS.salvage]);
     expect(wall.hp).toBe(BUILD.hp.wall - 60);
+    expect(a.inventory.salvage).toBe(0);
     a.inventory.salvage = 2;
     tick(sim, { repairPressed: true });
     expect(wall.hp).toBe(BUILD.hp.wall - 60 + 2 * BUILD.repairPerSalvage);
@@ -723,6 +726,8 @@ describe('editing', () => {
     expect(a.edit?.selection).toBe(0);
     expect(notices(tick(sim, { editConfirmPressed: true }))).toEqual([BUILD_REASONS.occupied]);
     expect(wall).toMatchObject({ removed: bits(4, 7), doorOpen: true });
+    // None of the refusals cost anything.
+    expect(a.inventory.salvage).toBe(START_SALVAGE - BUILD.cost.wall);
   });
 
   it('keeps the old shape on cancel or rejection, and damage through edits and reset', () => {
@@ -914,6 +919,7 @@ describe('editing', () => {
     expect(notices(tick(sim, { editPressed: true }))).toEqual([EDIT_REASONS.collapsing]);
     expect(a.mode).toBe('combat');
     expect(sim.build.applyEdit(a, floor.id, bits(0))).toBe(false);
+    expect(a.inventory.salvage).toBe(START_SALVAGE - BUILD.cost.wall - BUILD.cost.floor);
   });
 
   it('drops a stale edit when the piece changes or disappears', () => {
