@@ -87,8 +87,10 @@ version would need.
 - Bots know which caches have been opened without seeing them, and a hit tells
   them roughly where it came from.
 - Characters and their animations are simple procedural shapes.
-- Grass, shrubs, buoys and thin posts (lamps, flags, signs) have no collision:
-  you walk or swim through them, and they stop no shots.
+- Supply caches, pipes, grass, shrubs, buoys, boat masts and sails, the
+  crane's legs and braces, the practice switches, and thin posts (lamps, flags,
+  signs) have no collision: you walk or swim through them, and they stop no
+  shots.
 
 What was run, and the numbers, are in [docs/TESTING.md](docs/TESTING.md);
 [PROGRESS.md](PROGRESS.md) has the next task.
@@ -139,7 +141,8 @@ worst a short swim from it.
 
 Settings offers quick-build (places on press), confirm-on-release, and an
 alternate controller layout with a dedicated edit button (D-pad left) where
-L1/R1 choose the piece and R2 places it.
+L1/R1 choose the piece and R2 places it; the waypoint moves to Create (View on
+Xbox).
 
 ### Touch (landscape)
 

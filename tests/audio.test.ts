@@ -292,6 +292,13 @@ describe('event sounds', () => {
     expect(range(SAMPLES.deploy)).toBe(HEARING.land);
     expect(range(SAMPLES.dryfire)).toBe(HEARING.reload);
     expect(range(SAMPLES.cacheOpen)).toBe(HEARING.mantle);
+    // The pick, on anything: what it damages adds its own cue at structure range.
+    expect(range(SAMPLES.melee)).toBe(HEARING.melee);
+    expect(range(SAMPLES.meleeHit)).toBe(HEARING.melee);
+    expect(range(SAMPLES.harvest)).toBe(HEARING.melee);
+    expect(range(SAMPLES.pieceDamage)).toBe(HEARING.structureHit);
+    expect(range(SAMPLES.destructibleDamage)).toBe(HEARING.structureHit);
+    expect(range(SAMPLES.braceHit)).toBe(HEARING.structureHit);
   });
 
   it('keeps own footsteps quieter and duller than enemy ones', () => {

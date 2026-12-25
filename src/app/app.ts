@@ -58,6 +58,8 @@ export class App {
   private viewedDiedAt: number | null = null;
   /** Focus was lost behind the results screen: hold the match until the player acts. */
   private focusHeld = false;
+  /** A reason to pause that arrived while a match was still loading. */
+  private heldPause: string | null = null;
   private seedCounter: number;
   private botDebugOn = false;
   /** Frame time spent without a graphics context. */
@@ -175,6 +177,7 @@ export class App {
     this.input.releaseAll();
     this.ui.setOverlay(null);
     this.state = 'loading';
+    this.heldPause = null;
     // Asked now, while the click that started this still counts as a gesture.
     if (this.input.device() === 'kbm') this.input.requestPointerLock();
     this.ui.show('loading');
@@ -219,10 +222,15 @@ export class App {
     this.perf.reset();
     this.lastFrame = performance.now();
     this.ui.show('hud');
+    // Told of this match now, as a pause screen opened below takes its labels from it.
+    this.ui.update(this.hudContext(), 0);
+    if (this.heldPause) this.pause(this.heldPause);
     this.captureMouse();
   }
 
   private pause(prompt: string): void {
+    // Nothing runs yet while loading: the new match starts paused instead.
+    if (this.state === 'loading') this.heldPause = prompt;
     if (this.state !== 'playing' && this.state !== 'spectating') return;
     this.pausedFrom = this.state;
     this.state = 'paused';

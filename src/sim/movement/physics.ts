@@ -13,7 +13,7 @@ export const TAN_MAX_WALK = Math.tan((MOVEMENT.maxWalkSlopeDeg * Math.PI) / 180)
 /** A push-out that moves this much further than the step itself is a teleport, not a slide. */
 const PUSH_SLACK = 0.1;
 /** Actors stay this far inside the terrain edge. */
-const MAP_MARGIN = 1;
+export const MAP_MARGIN = 1;
 /** Sample distance for the local terrain gradient: exact within a heightfield cell. */
 const GRADIENT_EPS = 0.02;
 /** Overhead contact this shallow is ignored, as World.overlapCylinder does. */

@@ -350,7 +350,8 @@ export function cuesForEvent(e: GameEvent, listener: Listener, victims: Readonly
     case 'meleeHit':
       return [
         actorCue(e.surface === 'flesh' ? 'melee_hit' : `impact_${e.surface}`, e.actor, e.pos, me, {
-          range: e.surface === 'flesh' ? HEARING.melee : HEARING.structureHit,
+          // As far as bots hear it. Anything it damages has its own, longer-range cue.
+          range: HEARING.melee,
           gain: 0.9,
           own: 0.85,
           priority: 5,
@@ -387,7 +388,7 @@ export function cuesForEvent(e: GameEvent, listener: Listener, victims: Readonly
     case 'cacheOpen':
       return [actorCue('cache_open', e.actor, e.pos, me, { range: HEARING.mantle, gain: 0.9, own: 0.8, priority: 6 })];
     case 'harvest':
-      return [actorCue('harvest', e.actor, e.pos, me, { range: HEARING.structureHit, gain: 0.8, own: 0.75, group: 'structure' })];
+      return [actorCue('harvest', e.actor, e.pos, me, { range: HEARING.melee, gain: 0.8, own: 0.75, group: 'structure' })];
     case 'notice':
       return [];
 

@@ -1184,6 +1184,32 @@ describe('bindings', () => {
     expect(rig.input.bind('kbm', 'menu', 'spectateNext', 'WheelDown').ok).toBe(true);
   });
 
+  it('never falls back onto a mouse button for a menu or inventory action a swap displaced', () => {
+    const rig = new Rig();
+    for (const code of ['ArrowDown', 'Mouse0', 'ArrowLeft']) {
+      expect(rig.input.bind('kbm', 'combat', 'moveForward', code).ok).toBe(true);
+    }
+    for (const context of ['menu', 'inventory'] as const) {
+      const rows = rig.input.listBindings('kbm', context);
+      for (const action of ['uiUp', 'uiDown', 'uiLeft', 'uiRight']) {
+        const bound = rows.find((r) => r.action === action)!.codes;
+        expect(bound.length).toBeGreaterThan(0);
+        expect(bound.filter((c) => c === 'Mouse0' || c === 'Mouse2' || c.startsWith('Wheel'))).toEqual([]);
+      }
+    }
+  });
+
+  it('keeps a rebind that leaves a developer toggle with no control it may use', () => {
+    const rig = new Rig();
+    // The second rebind would hand the performance panel the mouse button.
+    for (const code of ['Mouse0', 'KeyP']) {
+      expect(rig.input.bind('kbm', 'combat', 'moveLeft', code).ok).toBe(true);
+    }
+    expect(codes(rig, 'kbm', 'moveLeft')).toEqual(['KeyP']);
+    expect(codes(rig, 'kbm', 'fire')).toEqual(['KeyA']);
+    expect(rig.input.listBindings('kbm', 'menu').find((r) => r.action === 'perfPanel')!.codes).toEqual([]);
+  });
+
   it('lists no inventory control that the inventory ignores', () => {
     for (const device of ['kbm', 'gamepad'] as const) {
       const listed = new Rig().input.listBindings(device, 'inventory').map((r) => r.action);

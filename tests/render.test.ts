@@ -297,7 +297,11 @@ describe('what is drawn matches what is solid in the open', () => {
         return sim.world.raycast(v3(x, boat.y + 0.3, z), v3(-side.x, 0, -side.z), 12, 'shots');
       };
       expect(across(-0.8 * half)?.collider?.def.visual).toBe('invisible');
+      expect(across(-0.8 * half)!.t).toBeGreaterThan(6 - 0.45 * 0.95 * boat.scale);
       expect(across(-1.02 * half)).toBeNull();
+      // The cabin stands above the deck.
+      const cabin = v3(boat.x + Math.sin(boat.yaw) * 0.35 * half + side.x * 6, boat.y + 0.8 * boat.scale, boat.z + Math.cos(boat.yaw) * 0.35 * half + side.z * 6);
+      expect(sim.world.raycast(cabin, v3(-side.x, 0, -side.z), 12, 'shots')?.collider?.def.visual).toBe('invisible');
     }
   });
 });

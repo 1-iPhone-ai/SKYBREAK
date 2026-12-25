@@ -20,7 +20,8 @@ import { giveContent, weaponStack } from '../src/sim/combat/inventory';
 import { isBuried, restingHeight } from '../src/sim/combat/placement';
 import type { GameEvent } from '../src/sim/events';
 import { findInteraction, openCache } from '../src/sim/loot/loot';
-import { canExitFlight } from '../src/sim/match/flight';
+import { canExitFlight, exitFlight } from '../src/sim/match/flight';
+import { MAP_MARGIN } from '../src/sim/movement/physics';
 import { isDryGround, planZones, spiralPoints, travelBudget, type ZonePlan } from '../src/sim/match/zones';
 import { Sim, STALL_LIMIT } from '../src/sim/sim';
 import { FLIGHT, HEALTH, MELEE, MOVEMENT, RARITY, SIM_DT, STORM, WEAPONS } from '../src/sim/tuning';
@@ -48,6 +49,8 @@ interface StubUi {
   callbacks: UiCallbacks;
   results: ResultsReport[];
   prompts: string[];
+  /** The match the UI had last been told about, each time a pause screen opened. */
+  pausedOn: string[];
   screen(): Screen;
 }
 
@@ -55,11 +58,16 @@ vi.mock('../src/ui/ui', () => ({
   createUi: (_root: unknown, callbacks: UiCallbacks) => {
     let screen: Screen = 'loading';
     let overlay: 'map' | 'inventory' | null = null;
+    let told = 'nothing';
     const ui = {
       callbacks,
       results: [] as ResultsReport[],
       prompts: [] as string[],
-      show: (s: Screen) => void (screen = s),
+      pausedOn: [] as string[],
+      show: (s: Screen) => {
+        if (s === 'pause') ui.pausedOn.push(told);
+        screen = s;
+      },
       screen: () => screen,
       overlay: () => overlay,
       setOverlay: (o: 'map' | 'inventory' | null) => void (overlay = o),
@@ -74,7 +82,7 @@ vi.mock('../src/ui/ui', () => ({
       setLoading: () => {},
       setNotice: () => {},
       handleEvents: () => {},
-      update: () => {},
+      update: (ctx: { mode: { kind: string }; sim: { ruleset: string } }) => void (told = `${ctx.mode.kind} ${ctx.sim.ruleset}`),
       navigate: () => false,
       takeInventoryOps: () => [],
       applySettings: () => {},
@@ -1287,6 +1295,31 @@ describe('the app around a solo match', () => {
     ui().callbacks.quitToHome();
   }, 60_000);
 
+  it('starts a match paused when focus is lost while it is still loading', () => {
+    // Leave the UI holding a different match's labels.
+    ui().callbacks.startPractice('build');
+    loaded();
+    frame();
+    ui().callbacks.quitToHome();
+    ui().callbacks.startSolo('zero');
+    win.dispatch('blur');
+    loaded();
+    const sim: Sim = inner.mode.sim;
+    expect([snap().state, snap().screen]).toEqual(['paused', 'pause']);
+    expect(ui().pausedOn.at(-1)).toBe('solo zero');
+    frames(30);
+    expect(sim.tick).toBe(0);
+    ui().callbacks.resume();
+    frame();
+    expect([snap().state, sim.tick]).toEqual(['playing', 1]);
+    // The next match owes nothing to the last one.
+    ui().callbacks.quitToHome();
+    ui().callbacks.startSolo('zero');
+    loaded();
+    expect(snap().state).toBe('playing');
+    ui().callbacks.quitToHome();
+  }, 60_000);
+
   /** A new match with everyone stood on open ground and the bots' brains switched off. */
   function arena(): Sim {
     ui().callbacks.startSolo('zero');
@@ -1442,12 +1475,26 @@ describe('the app around a solo match', () => {
 });
 
 describe('forced exit at the end of the flight', () => {
+  it('keeps riders put off at the very end of the line on the map', () => {
+    const map = buildIsland();
+    const players = Array.from({ length: 16 }, (_, i) => ({ name: `P${i}`, isBot: i > 0, variant: i }));
+    // These flight lines end a few metres past the edge.
+    for (const seed of [3, 19, 24, 27]) {
+      const sim = new Sim({ map, ruleset: 'zero', seed, mode: 'solo', players, storm: true, drop: true, loot: false });
+      sim.flight!.t = sim.flight!.duration;
+      for (const a of sim.actors) exitFlight(sim, a);
+      const limit = sim.world.terrain.half - MAP_MARGIN;
+      for (const a of sim.actors) expect(Math.max(Math.abs(a.pos.x), Math.abs(a.pos.z))).toBeLessThanOrEqual(limit);
+    }
+  });
+
   it('sets an idle rider down within a short swim (20 m) of dry land', () => {
     const map = buildIsland();
     const players = Array.from({ length: 16 }, (_, i) => ({ name: `P${i}`, isBot: i > 0, variant: i }));
     let beyond = 0;
     const toLand: number[] = [];
-    for (let seed = 1; seed <= 32; seed++) {
+    // 64, 175 and 648 fly along water, with no wholly dry place to put anyone off.
+    for (const seed of [...Array.from({ length: 32 }, (_, i) => i + 1), 64, 175, 648]) {
       const sim = new Sim({ map, ruleset: 'zero', seed, mode: 'solo', players, storm: true, drop: true, loot: false });
       for (let t = 0; t < Math.round(90 / SIM_DT) && sim.actors.some((a) => a.move !== 'ground' && a.move !== 'swim'); t++) {
         sim.step([]);

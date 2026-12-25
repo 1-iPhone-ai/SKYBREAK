@@ -107,7 +107,13 @@ function percentile(values: number[], p: number): number {
   return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]!;
 }
 
-const median = (values: number[]): number => percentile(values, 0.5);
+/** The middle value, or the mean of the two middle values of an even count. */
+function median(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
 const round = (v: number, places = 1): number => Math.round(v * 10 ** places) / 10 ** places;
 
 const armed = (a: Actor): boolean =>
@@ -442,7 +448,7 @@ function summary(ruleset: Ruleset, matches: MatchRecord[]): string {
     `  first gun    median ${round(median(gun))} s after landing, p90 ${round(percentile(gun, 0.9))} s, max ${round(Math.max(...gun))} s, never ${players.length - gun.length}`,
     `  first fight  median ${round(median(fight))} s, p10 ${round(percentile(fight, 0.1))} s`,
     `  quiet share  median ${Math.round(median(quietShares) * 100)}%, p90 ${Math.round(percentile(quietShares, 0.9) * 100)}%` +
-      `; longest stretch per player median ${median(players.map((p) => p.longestQuiet))} s, max ${Math.max(...players.map((p) => p.longestQuiet))} s`,
+      `; longest stretch per player median ${round(median(players.map((p) => p.longestQuiet)))} s, max ${Math.max(...players.map((p) => p.longestQuiet))} s`,
     `  silence      longest per match median ${Math.round(median(done.map((m) => m.longestSilence)))} s, max ${Math.round(Math.max(...done.map((m) => m.longestSilence)))} s`,
     `  alive at     ${survivors.join(', ')}  (median over matches that got there)`,
     `  stuck        ${done.reduce((n, m) => n + m.stuck.length, 0)} episodes (${done.reduce((n, m) => n + m.stuck.filter((s) => s.pushing > 0.5).length, 0)} while trying to move)`,

@@ -570,7 +570,7 @@ function layOver(
   });
   for (const key of ALL_KEYS) {
     if (choices.has(key) || table.get(key)!.length || !defaults(key).length) continue;
-    const free = (code: string) => conflictsFor(table, device, key, code).length === 0;
+    const free = (code: string) => !reservedReason(device, code, key) && conflictsFor(table, device, key, code).length === 0;
     // What an action no longer uses of its own default.
     const vacated = (k: string) => defaults(k).filter((c) => !table.get(k)!.includes(c));
     const rivals = [...new Set(defaults(key).flatMap((c) => conflictsFor(table, device, key, c)))];
@@ -580,6 +580,8 @@ function layOver(
     // Failing that, any control the player's choices vacated.
     spare ??= custom.flatMap(vacated).find(free);
     if (spare !== undefined) table.set(key, [spare]);
+    // A developer toggle goes without a control before a player's choice is set aside.
+    else if (GLOBAL_KEYS.includes(key)) continue;
     else {
       // Set aside whatever of the player's sits on the handed-over control, or failing that the rival.
       const inTheWay = handedOver.flatMap((c) => conflictsFor(table, device, key, c));

@@ -133,14 +133,16 @@ Durations are approximate. "Event" is the simulation event that plays the clip.
 game events to clips; `engine.ts` plays them.
 
 - **Range** comes from `HEARING` in `src/sim/tuning.ts`, the same distances bots
-  hear with, except that a pick striking a salvage node or a standing mast
-  carries 40 m to the player and 18 m to a bot. Gain falls to zero at the range;
-  far sounds lose treble.
+  hear with. Bullet impacts, eliminations, breaking armor, weapon switches, a
+  piece about to collapse and a tower's alarm and crash are sounds only the
+  player gets. Gain falls to zero at the range; far sounds lose treble.
 - **Direction** is relative to the listener's head and yaw: stereo pan, with a
   duller, slightly quieter voice from behind.
 - **Cover:** if a ray from the listener's head to the source is blocked for
   bullets (`sim.world.raycast(..., 'shots')`), the sound is low-passed at 900 Hz
-  and halved.
+  and halved. It keeps its full range. Cover also shortens gunshots and
+  contestants' own sounds for bots and for the on-screen direction markers, but
+  not the noise of structures or towers.
 - **Your own actions** are centred, never occluded, and quieter and duller for
   movement, so enemy steps stand out.
 - **Buses:** effects and interface (hit, headshot and elimination confirms,

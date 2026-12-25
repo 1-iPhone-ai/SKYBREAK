@@ -7,9 +7,9 @@
  *
  * OWNER: match subsystem.
  */
-import { copy, v3, yawFromDir, type Vec3 } from '../../shared/math';
+import { clamp, copy, v3, yawFromDir, type Vec3 } from '../../shared/math';
 import type { Sim } from '../sim';
-import { groundAt } from '../movement/physics';
+import { groundAt, MAP_MARGIN } from '../movement/physics';
 import { FLIGHT, MOVEMENT } from '../tuning';
 import type { Actor, FlightState } from '../types';
 import { isDryGround } from './zones';
@@ -53,32 +53,50 @@ export function createFlight(sim: Sim): FlightState {
   return flight;
 }
 
-/** The latest moment from which even a rider who then does nothing comes down on land. */
+/**
+ * The latest moment from which even a rider who then does nothing comes down on
+ * land. A line that runs along water may have none: then the moment whose
+ * farthest landing is nearest the shore.
+ */
 function lastDryPass(sim: Sim, f: FlightState): number {
   const v = flightVelocity(f);
   const speed = Math.hypot(v.x, v.z);
   const dirX = v.x / speed;
   const dirZ = v.z / speed;
-  let best = f.duration / 2;
-  let fewest = Infinity;
-  // Latest first: the first wholly dry pass wins, else the least wet one.
+  const passes: { t: number; wet: { x: number; z: number }[]; share: number }[] = [];
+  // Latest first: the first wholly dry pass wins.
   for (let t = f.duration; t > f.duration * EARLIEST_PUT_OFF; t -= 0.25) {
-    const wet = wetSpots(sim, flightPosition(f, t), dirX, dirZ);
-    if (wet === 0) return t;
-    if (wet < fewest) {
-      fewest = wet;
-      best = t;
+    const landings = idleLandings(sim, flightPosition(f, t), dirX, dirZ);
+    if (!landings) continue;
+    const wet = landings.filter((p) => !isDryGround(sim, p.x, p.z));
+    if (wet.length === 0) return t;
+    passes.push({ t, wet, share: wet.length / landings.length });
+  }
+  let best = f.duration / 2;
+  let shortest = Infinity;
+  let least = Infinity;
+  for (const pass of passes) {
+    let swim = 0;
+    for (const p of pass.wet) {
+      swim = Math.max(swim, swimDistance(sim, p.x, p.z, shortest));
+      if (swim > shortest) break;
+    }
+    if (swim < shortest || (swim === shortest && pass.share < least)) {
+      best = pass.t;
+      shortest = swim;
+      least = pass.share;
     }
   }
   return best;
 }
 
 /**
- * How much of the range the self-opening wingsuit can carry riders put off here
- * is water. It opens above whatever is under each of them (water, ground, a
- * roof) and gives up a varying amount of height doing so.
+ * Where the self-opening wingsuit may set down riders put off here who do
+ * nothing, every 10 m of its reach; null if it would fly them into a cliff. It
+ * opens above whatever is under each of them (water, ground, a roof) and gives
+ * up a varying amount of height doing so.
  */
-function wetSpots(sim: Sim, from: Vec3, dirX: number, dirZ: number): number {
+function idleLandings(sim: Sim, from: Vec3, dirX: number, dirZ: number): { x: number; z: number }[] | null {
   const { world } = sim;
   const r = FLIGHT.exitSpread;
   // Riders are spread about this point and drift a little on before they open.
@@ -92,10 +110,22 @@ function wetSpots(sim: Sim, from: Vec3, dirX: number, dirZ: number): number {
   }
   const near = glideReach(sim, from, dirX, dirZ, Math.min(...beneath) + MOVEMENT.autoDeployAgl - OPENING_LOSS);
   const far = glideReach(sim, from, dirX, dirZ, Math.max(...beneath) + MOVEMENT.autoDeployAgl);
-  if (near === null || far === null) return Infinity;
-  let wet = 0;
-  for (let d = near; d < far + 10; d += 10) if (!isDryGround(sim, from.x + dirX * d, from.z + dirZ * d)) wet++;
-  return wet;
+  if (near === null || far === null) return null;
+  const spots: { x: number; z: number }[] = [];
+  for (let d = near; d < far + 10; d += 10) spots.push({ x: from.x + dirX * d, z: from.z + dirZ * d });
+  return spots;
+}
+
+/** Metres to dry land, searched outwards on 16 bearings; gives up past `limit` or 80 m. */
+function swimDistance(sim: Sim, x: number, z: number, limit: number): number {
+  for (let r = 4; r <= 80; r += 4) {
+    if (r > limit) return r;
+    for (let k = 0; k < 16; k++) {
+      const angle = (k / 16) * Math.PI * 2;
+      if (isDryGround(sim, x + Math.cos(angle) * r, z + Math.sin(angle) * r)) return r;
+    }
+  }
+  return Infinity;
 }
 
 /** Distance a glide starting at this height covers, or null if it would fly into a cliff. */
@@ -163,9 +193,11 @@ export function exitFlight(sim: Sim, actor: Actor): void {
   // A sunflower spiral over the riders: evenly spaced and repeatable.
   const angle = actor.id * SPREAD_ANGLE;
   const radius = FLIGHT.exitSpread * Math.sqrt((actor.id + 0.5) / Math.max(1, sim.actors.length));
-  actor.pos.x = ship.x + Math.cos(angle) * radius;
+  // The ends of the line can lie a few metres off the map.
+  const limit = sim.world.terrain.half - MAP_MARGIN;
+  actor.pos.x = clamp(ship.x + Math.cos(angle) * radius, -limit, limit);
   actor.pos.y = ship.y - FLIGHT.exitDrop;
-  actor.pos.z = ship.z + Math.sin(angle) * radius;
+  actor.pos.z = clamp(ship.z + Math.sin(angle) * radius, -limit, limit);
   actor.vel.x = velocity.x * FLIGHT.exitMomentum;
   actor.vel.y = 0;
   actor.vel.z = velocity.z * FLIGHT.exitMomentum;
