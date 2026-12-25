@@ -1,8 +1,8 @@
 # What was run
 
-Everything here was run in a Linux container: 4 vCPU Intel Xeon at 2.10 GHz,
-Node 22.24, headless Chromium 159 (software WebGL) through Playwright. There was
-no GPU, no physical controller and no touch device.
+Everything here was run on commit `0692b5c` in a Linux container: 4 vCPU Intel
+Xeon at 2.10 GHz, Node 22.24, headless Chromium 159 (software WebGL) through
+Playwright. There was no GPU, no physical controller and no touch device.
 
 ## Automated checks
 
@@ -96,27 +96,27 @@ and hardly anyone has landed. **Late** is a crowded fight with walls up and both
 
 | 1920×1080 | Contestants | Frame | Work | Sim | Bots |
 | --- | --- | --- | --- | --- | --- |
-| Drop | 16 | 400 / 600 | 4.5 / 11.7 | 0.13 | 0.10 |
-| Drop | 32 | 417 / 667 | 4.4 / 11.6 | 0.10 | 0.25 |
-| Drop | 64 | 400 / 550 | 6.0 / 13.6 | 0.19 | 0.32 |
-| Drop | 100 | 417 / 683 | 6.8 / 17.2 | 0.18 | 0.51 |
-| Late | 16 | 333 / 617 | 8.1 / 20.1 | 0.27 | 0.48 |
-| Late | 32 | 370 / 733 | 13.5 / 32.7 | 0.48 | 1.07 |
-| Late | 64 | 367 / 517 | 21.8 / 47.6 | 0.81 | 1.71 |
-| Late | 100 | 400 / 583 | 31.3 / 68.6 | 1.28 | 2.85 |
+| Drop | 16 | 383 / 650 | 4.1 / 10.7 | 0.13 | 0.13 |
+| Drop | 32 | 383 / 1033 | 5.0 / 15.5 | 0.13 | 0.24 |
+| Drop | 64 | 467 / 867 | 5.9 / 10.6 | 0.17 | 0.28 |
+| Drop | 100 | 433 / 617 | 7.0 / 17.2 | 0.22 | 0.51 |
+| Late | 16 | 350 / 550 | 8.7 / 17.4 | 0.28 | 0.52 |
+| Late | 32 | 367 / 617 | 13.5 / 27.8 | 0.45 | 1.07 |
+| Late | 64 | 417 / 667 | 26.5 / 53.8 | 1.11 | 2.15 |
+| Late | 100 | 433 / 733 | 32.2 / 72.3 | 1.48 | 3.24 |
 
 | 1280×720 | Contestants | Frame | Work | Sim | Bots |
 | --- | --- | --- | --- | --- | --- |
-| Drop | 16 | 217 / 350 | 4.3 / 9.7 | 0.12 | 0.13 |
-| Drop | 32 | 217 / 417 | 4.8 / 10.7 | 0.13 | 0.19 |
-| Drop | 64 | 233 / 367 | 5.8 / 15.2 | 0.22 | 0.38 |
-| Drop | 100 | 250 / 417 | 7.3 / 14.7 | 0.23 | 0.55 |
-| Late | 16 | 217 / 283 | 9.5 / 22.0 | 0.31 | 0.57 |
-| Late | 32 | 233 / 450 | 15.0 / 30.2 | 0.54 | 1.26 |
-| Late | 64 | 233 / 433 | 25.2 / 54.5 | 1.15 | 2.41 |
-| Late | 100 | 283 / 417 | 37.3 / 71.8 | 1.89 | 4.15 |
+| Drop | 16 | 250 / 333 | 4.4 / 13.2 | 0.09 | 0.16 |
+| Drop | 32 | 233 / 483 | 5.2 / 9.9 | 0.12 | 0.19 |
+| Drop | 64 | 217 / 367 | 5.6 / 13.2 | 0.21 | 0.34 |
+| Drop | 100 | 233 / 433 | 7.1 / 17.0 | 0.21 | 0.57 |
+| Late | 16 | 200 / 400 | 8.1 / 19.8 | 0.26 | 0.52 |
+| Late | 32 | 200 / 417 | 13.7 / 30.7 | 0.48 | 1.07 |
+| Late | 64 | 217 / 350 | 22.4 / 46.6 | 0.98 | 2.03 |
+| Late | 100 | 250 / 433 | 32.1 / 62.8 | 1.55 | 3.48 |
 
-Draw calls 72–108 and 190,000–422,000 triangles across these rows, with
+Draw calls 78–113 and 228,000–423,000 triangles across these rows, with
 no console errors. A row covers only about 60 to 180 frames, so the 95th
 percentile frame time swings widely from one run to the next.
 
@@ -128,17 +128,17 @@ tick in brackets.
 
 | Scenario | Contestants | Build | Zero Build |
 | --- | --- | --- | --- |
-| First 150 s | 16 | 0.27 / 0.85 (17) | 0.20 / 0.52 (12) |
-| First 150 s | 32 | 0.41 / 1.14 (22) | 0.38 / 1.01 (13) |
-| First 150 s | 64 | 1.07 / 2.53 (28) | 1.19 / 2.99 (28) |
-| First 150 s | 100 | 1.82 / 4.86 (37) | 1.97 / 5.39 (23) |
-| Late fight, 30 s | 16 | 0.20 / 0.79 (11) | 0.25 / 0.51 (16) |
-| Late fight, 30 s | 32 | 0.69 / 3.35 (20) | 0.83 / 2.50 (14) |
-| Late fight, 30 s | 64 | 1.29 / 5.00 (16) | 1.56 / 4.07 (20) |
-| Late fight, 30 s | 100 | 2.19 / 9.31 (40) | 2.31 / 5.34 (20) |
+| First 150 s | 16 | 0.20 / 0.64 (11) | 0.18 / 0.52 (9) |
+| First 150 s | 32 | 0.37 / 1.08 (21) | 0.36 / 0.81 (13) |
+| First 150 s | 64 | 0.99 / 2.28 (20) | 1.08 / 2.33 (30) |
+| First 150 s | 100 | 1.63 / 4.28 (30) | 1.59 / 4.04 (20) |
+| Late fight, 30 s | 16 | 0.17 / 0.59 (11) | 0.19 / 0.39 (11) |
+| Late fight, 30 s | 32 | 0.63 / 3.02 (14) | 0.61 / 1.99 (12) |
+| Late fight, 30 s | 64 | 1.30 / 4.82 (15) | 0.97 / 2.87 (12) |
+| Late fight, 30 s | 100 | 1.66 / 7.04 (21) | 2.20 / 5.48 (15) |
 
 Some single ticks take longer than the 16.7 ms a 60 FPS frame has. Building
-the navigation grid takes about 1 s for each new match, behind the loading
+the navigation grid takes 0.7 to 1 s for each new match, behind the loading
 screen.
 
 ## Screenshots

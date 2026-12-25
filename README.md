@@ -77,7 +77,7 @@ version would need.
   a physical DualSense or Xbox pad, and phones or tablets are all untested;
   input was driven by scripts, a simulated gamepad and an emulated phone.
 - The 60 FPS target is unmeasured. There was no GPU: the browser tests render in
-  software, where a 1080p frame takes 0.3 to 0.45 s.
+  software, where a 1080p frame takes 0.3 to 0.5 s.
 - Only headless Chromium was used. Firefox, Safari and Edge are untested.
 - The sounds have been measured in an offline renderer, not listened to.
 
